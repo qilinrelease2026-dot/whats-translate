@@ -2,22 +2,23 @@
 
 [简体中文](README.zh-CN.md) · [Back to project home](../README.md)
 
-Short answer: **the extension only runs in a browser, so the official WhatsApp desktop app cannot use it. But you can install WhatsApp Web as a standalone app window from Chrome/Edge — it looks and feels like the desktop app, and the extension works normally.**
+Short answer: **every desktop setup has a working translation path** — Chrome/Edge use the browser extension, Firefox/Safari use the Tampermonkey userscript, the Windows official desktop app uses the injection script, and a standalone window covers the rest. Nothing is left unsupported.
 
 ---
 
-## 1. First, the four ways to open WhatsApp on a computer
+## 1. Every way to open WhatsApp on a computer, with a solution
 
-| Method | How you open it | Does the extension work? |
+| Method | How you open it | How to get translation |
 |---|---|---|
-| Web (browser tab) | Open `web.whatsapp.com` in Chrome / Edge | ✅ Yes |
-| Standalone window (PWA / App Mode) | "Install this site as an app", or use the one-click scripts here | ✅ Yes (recommended) |
-| Official desktop app | Downloaded from Microsoft Store / Mac App Store | ❌ No |
-| Firefox / Safari | Open the web version | ❌ No (Chromium-only extension) |
+| Chrome / Edge web | Open `web.whatsapp.com` | ✅ Install the browser extension (easiest) |
+| Standalone window (PWA / App Mode) | "Install this site as an app" or the one-click scripts here | ✅ Extension works; recommended |
+| Firefox / Safari / Opera web | Open `web.whatsapp.com` | ✅ Install the **userscript** ([guide](../userscript/README.md)) — one script for all browsers |
+| Official desktop app (Windows) | WhatsApp from Microsoft Store | ✅ Use the **injection script** ([guide](injector/README.md)) — the Windows build is web-based |
+| Official desktop app (macOS) | WhatsApp from Mac App Store | 🟡 Native app cannot be injected → use a standalone window or the userscript (near-identical experience) |
 
-**Why the official desktop app doesn't work**: it is a standalone installed program, not a browser — browser extensions cannot reach into it. This is not a bug in this project; it is a hard limit shared by every WhatsApp Web extension on the market.
+**Why there are several methods**: a Manifest V3 extension only installs in Chromium browsers — Firefox/Safari can't use it — so we also ship a **Tampermonkey userscript**, which works in every major browser with identical features. The official desktop app is not a browser, so a normal extension can't reach it — but the Windows build is web-based internally, so the same script can be injected through the official debug port; the macOS build is truly native, so a standalone window is the way there.
 
-**Why the standalone window works**: PWA and App Mode are still Chrome / Edge rendering the web page, just without the address bar and with their own icon and window. Extensions load normally in these windows. Since 2026, WhatsApp Web also supports voice and video calls, so the desktop app's former advantage is gone.
+**Why the standalone window is good**: PWA and App Mode are still Chrome / Edge rendering the web page, just without the address bar and with their own icon and window. Extensions load normally, and the experience is nearly identical to a desktop app. Since 2026, WhatsApp Web also supports voice and video calls, so the desktop app's former advantage is gone.
 
 ---
 
@@ -90,11 +91,13 @@ The web version needs no installation at all — just open it in Chrome / Edge. 
 
 ---
 
-## 6. Scope and limits
+## 6. Coverage and limits
 
 - This tool is a **translation aid**, not a bot: no auto-reply, no impersonation of a human, no bypassing platform controls.
-- Supports WhatsApp Web only, in Chromium-based browsers (Chrome / Edge / Brave / Vivaldi, etc.).
-- The official WhatsApp desktop app, Firefox, Safari and the mobile app are all outside the extension's supported scope.
+- **Browsers**: Chrome / Edge use the extension; Firefox / Safari / Opera use the userscript — all major browsers are covered.
+- **Desktop**: the Windows official app uses the injection script; the macOS official app is native and cannot be injected — use a standalone window or the userscript instead (near-identical experience).
+- **Mobile**: neither extension nor script can run; use WhatsApp's built-in translation to read and the phrasebook page to translate + copy what you send.
+- The injection method only reads your already logged-in window's DOM, shows translations and fills the compose box — no repackaging, no cookie theft, no auto-sending.
 
 ---
 
