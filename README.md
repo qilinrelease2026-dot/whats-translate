@@ -45,6 +45,7 @@ It follows the approach used by mature open-source projects in this space (Chrom
 | `backend/` | FastAPI translation gateway, pluggable engines, language table, phrase library |
 | `extension/` | Manifest V3 Chrome extension for WhatsApp Web: incoming messages get an inline translation; a "译→发" button translates your draft (you still press send) |
 | `mobile/` | Phone page: translate a phrase and copy it into WhatsApp; designed as a PWA ("Add to Home Screen") |
+| `desktop/` | Guide + one-click scripts to run WhatsApp Web in a standalone window, where the extension works (the official desktop app does not support browser extensions). See [desktop/README.md](desktop/README.md) |
 
 ## Quick start
 

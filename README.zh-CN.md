@@ -44,6 +44,7 @@
 | `backend/` | FastAPI 翻译网关、可插拔引擎、语种表、话术库 |
 | `extension/` | Manifest V3 Chrome 插件：收到的消息下方显示译文；"译→发"按钮翻译草稿（仍由你点发送） |
 | `mobile/` | 手机页：翻译话术后复制到 WhatsApp；可作 PWA 加到桌面 |
+| `desktop/` | 桌面版引导 + 一键脚本：用独立窗口跑网页版（官方桌面客户端不支持浏览器扩展）。见 [desktop/README.zh-CN.md](desktop/README.zh-CN.md) |
 
 ## 快速开始
 
