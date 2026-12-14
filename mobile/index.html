@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>WhatsTranslate · 外贸翻译话术</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root { --teal:#0f766e; --bg:#f5f7f6; --card:#fff; --line:#e3e8e6; --txt:#1f2937; --muted:#6b7280; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI","PingFang SC",sans-serif; background:var(--bg); color:var(--txt); font-size:15px; padding-bottom:40px; }
+  header { background:var(--teal); color:#fff; padding:18px 16px 14px; }
+  header h1 { margin:0; font-size:19px; }
+  header p { margin:5px 0 0; opacity:.85; font-size:12px; }
+  .wrap { max-width:560px; margin:0 auto; padding:14px; }
+  .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 4px; }
+  select,textarea,input[type=text] { width:100%; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:15px; background:#fff; font-family:inherit; }
+  textarea { min-height:84px; resize:vertical; }
+  .btn { display:block; width:100%; background:var(--teal); color:#fff; border:none; border-radius:9px; padding:12px; font-size:15px; font-weight:600; margin-top:10px; }
+  .btn.sec { background:#e7f4f1; color:var(--teal); }
+  .out { margin-top:10px; background:#f0faf7; border-left:3px solid var(--teal); border-radius:6px; padding:10px; font-size:16px; line-height:1.6; word-break:break-word; min-height:20px; }
+  .phrases { display:flex; flex-wrap:wrap; gap:7px; }
+  .chip { background:#eef6f4; border:1px solid #d5ebe6; color:var(--teal); border-radius:16px; padding:6px 11px; font-size:13px; cursor:pointer; }
+  .chip:active { background:#d5ebe6; }
+  .note { font-size:12px; color:var(--muted); line-height:1.6; }
+  .steps { font-size:13px; line-height:1.8; }
+  .steps b { color:var(--teal); }
+  .tag { display:inline-block; background:#e7f4f1; color:var(--teal); font-size:11px; border-radius:10px; padding:2px 8px; margin-right:6px; }
+  .toast { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); background:#1f2937; color:#fff; padding:9px 16px; border-radius:20px; font-size:13px; opacity:0; transition:opacity .25s; z-index:99; }
+  .toast.on { opacity:1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌐 WhatsTranslate</h1>
+  <p>外贸翻译话术 · 手机端辅助工具</p>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <label>客户语言</label>
+    <select id="tgt"></select>
+    <label>输入中文</label>
+    <textarea id="src" placeholder="输入要发给客户的话…"></textarea>
+    <button class="btn" id="do">翻译</button>
+    <div class="out" id="out">译文会显示在这里</div>
+    <button class="btn sec" id="copy">复制译文，去 WhatsApp 发送</button>
+  </div>
+
+  <div class="card">
+    <div class="tag">话术库</div>
+    <p class="note">点一下填入，改好再翻译复制</p>
+    <div class="phrases" id="phrases"></div>
+  </div>
+
+  <div class="card steps">
+    <b>手机端怎么用</b><br>
+    1. 看客户消息：WhatsApp 自带翻译（长按消息→翻译；安卓可在聊天里开自动翻译）。<br>
+    2. 发自己的话：在这里输入中文→翻译→复制→粘贴到 WhatsApp 发送。<br>
+    3. 想把本页放手机桌面：浏览器菜单→"添加到主屏幕"，当 App 用。<br>
+    <span class="note">说明：本工具只辅助翻译，不登录 WhatsApp、不自动发消息。自动回复请用电脑插件或官方 Business API。</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const DEFAULT_GATEWAY = location.origin.startsWith("http") && !location.origin.includes("null")
+  ? location.origin : "http://127.0.0.1:8765";
+// 可点设置改网关（自建服务器时用）：在 URL 后加 ?gw=https://你的地址
+const GW = new URLSearchParams(location.search).get("gw") || DEFAULT_GATEWAY;
+
+const FALLBACK_LANGS = [
+  {code:"en",name:"英语"},{code:"ru",name:"俄语"},{code:"es",name:"西班牙语"},
+  {code:"fr",name:"法语"},{code:"de",name:"德语"},{code:"ar",name:"阿拉伯语"},
+  {code:"pt",name:"葡萄牙语"},{code:"tr",name:"土耳其语"},{code:"ja",name:"日语"},
+  {code:"ko",name:"韩语"},{code:"vi",name:"越南语"},{code:"hi",name:"印地语"}
+];
+
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("on"); setTimeout(()=>t.classList.remove("on"),1500); }
+
+async function init(){
+  const sel=$("tgt");
+  try{
+    const r=await fetch(GW+"/api/languages");
+    if(r.ok){const d=await r.json(); sel.innerHTML="";
+      for(const l of d.languages){const o=document.createElement("option");o.value=l.code;o.textContent=l.name+" / "+l.en;sel.appendChild(o);}
+      sel.value="en"; return;}
+  }catch(e){}
+  sel.innerHTML="";
+  for(const l of FALLBACK_LANGS){const o=document.createElement("option");o.value=l.code;o.textContent=l.name;sel.appendChild(o);}
+}
+
+$("do").addEventListener("click",async()=>{
+  const text=$("src").value.trim(); if(!text){toast("先输入中文");return;}
+  const target=$("tgt").value;
+  $("out").textContent="翻译中…";
+  try{
+    const r=await fetch(GW+"/api/translate",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({text,source:"zh",target})});
+    const d=await r.json();
+    $("out").textContent=(d.ok&&d.text)?d.text:(text+"（翻译服务不可用，请检查网关）");
+  }catch(e){$("out").textContent="翻译服务不可用，请检查网关地址";}
+});
+
+$("copy").addEventListener("click",async()=>{
+  const t=$("out").textContent.trim();
+  if(!t||t==="译文会显示在这里"||t==="翻译中…"){toast("先翻译");return;}
+  try{await navigator.clipboard.writeText(t);toast("✓ 已复制");}
+  catch(e){toast("长按下方译文手动复制");}
+});
+
+async function loadPhrases(){
+  try{
+    const r=await fetch(GW+"/api/phrases");
+    if(!r.ok)return;
+    const d=await r.json();
+    const box=$("phrases"); box.innerHTML="";
+    for(const p of d.phrases){const c=document.createElement("div");c.className="chip";c.textContent=p.zh;
+      c.addEventListener("click",()=>{$("src").value=p.zh;toast("已填入，可修改后翻译");});box.appendChild(c);}
+  }catch(e){}
+}
+
+init(); loadPhrases();
+</script>
+</body>
+</html>

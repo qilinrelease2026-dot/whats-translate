@@ -1,0 +1,10 @@
+{
+  "name": "WhatsTranslate 外贸翻译话术",
+  "short_name": "译话术",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5f7f6",
+  "theme_color": "#0f766e",
+  "description": "外贸翻译话术助手，配合 WhatsApp 原生翻译使用",
+  "icons": []
+}

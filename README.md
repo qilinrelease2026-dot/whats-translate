@@ -1,0 +1,82 @@
+# WhatsTranslate
+
+[简体中文](README.zh-CN.md)
+
+An open-source multilingual translation gateway for cross-border trade — with a Chrome extension for WhatsApp Web and a mobile companion page.
+
+> **What it is:** a translation **tool** that helps sellers read and write in the customer's language.
+> **What it is NOT:** a bot, an unofficial WhatsApp client, or anything that logs in, auto-sends messages, impersonates a human, or bypasses platform rules. The human always reviews and presses send.
+
+## Why
+
+Sellers doing foreign trade keep hitting the same wall: the customer writes in Spanish, Arabic, Portuguese or Russian, and nobody on the team reads it. This project removes that wall without asking anyone to buy a Meta Business API account or install a shady "unofficial API".
+
+It follows the approach used by mature open-source projects in this space (Chrome extensions like chat-translator-for-whatsapp / WATransChat, and self-hosted engines like LibreTranslate), but keeps the translation layer **independent of any platform** — the gateway is a plain HTTP service usable by an extension, a phone, or any other client.
+
+## Architecture
+
+```
+            your browser                 your phone
+        (WhatsApp Web)                  (browser/PWA)
+               │                              │
+     Chrome extension                  mobile H5 page
+               │                              │
+               └──────── HTTP ────────────────┘
+                              │
+                    Translation Gateway (FastAPI)
+                     /api/translate  /api/detect
+                     /api/languages  /api/phrases
+                              │
+              ┌───────────────┴────────────────┐
+              │                                │
+     Primary: GLM API                 Fallback: LibreTranslate
+     (25+ trade languages,            (self-hosted / public instance,
+      high quality)                   low-resource languages + privacy)
+```
+
+- **Language list is data, not hard-coded.** 33 languages in `backend/languages.py`; add a row and everything picks it up.
+- **Primary + fallback routing:** GLM for mainstream trade languages; on failure/limit, automatically falls back to a self-hosted LibreTranslate. `TRANSLATE_MODE=privacy_first` flips the order for privacy-sensitive use.
+- **No engine → no lie:** if neither engine is available, it returns the original text with `ok=false` — never pretends the translation succeeded.
+
+## Components
+
+| Path | What it does |
+|---|---|
+| `backend/` | FastAPI translation gateway, pluggable engines, language table, phrase library |
+| `extension/` | Manifest V3 Chrome extension for WhatsApp Web: incoming messages get an inline translation; a "译→发" button translates your draft (you still press send) |
+| `mobile/` | Phone page: translate a phrase and copy it into WhatsApp; designed as a PWA ("Add to Home Screen") |
+
+## Quick start
+
+```bash
+cd backend
+pip install -r requirements.txt
+cp ../.env.example .env      # fill ZHIPUAI_API_KEY, optionally LIBRETRANSLATE_URL
+python app.py                # http://127.0.0.1:8765
+```
+
+Open `/docs` for the interactive API reference, `/m` for the mobile page.
+
+**Chrome extension:** open `chrome://extensions` → Developer mode → "Load unpacked" → select the `extension/` folder → set the gateway address in the popup.
+
+**Phone:** open `http://<your-server>:8765/m`, add to home screen. On the phone, use WhatsApp's built-in translation to *read* messages (Android can auto-translate a whole chat), and use this page to translate what you *write*.
+
+## API
+
+- `POST /api/translate` — `{text, source?, target}` → `{text, engine, ok, source, target}`
+- `POST /api/detect` — `{text}` → `{code, name}`
+- `GET /api/languages` — all supported languages
+- `GET /api/region-lang/{region}` — guess language from a country code (offline lookup)
+- `GET /api/phrases` — built-in trade phrase library
+- `POST /api/phrases/translate` — translate a phrase
+
+## Compliance
+
+- No login to any messaging platform, no unofficial API, no automated sending.
+- The extension only *displays* translations and inserts text into the input box — a human reviews and sends.
+- Translation text is sent only to the engines **you** configure. Self-host LibreTranslate if you need data to stay on your own machine.
+- No features to bypass platform risk controls, mass-message, or impersonate people.
+
+## License & author
+
+GNU AGPL-3.0 · JAY MA · majiaao@kylinmake.cn

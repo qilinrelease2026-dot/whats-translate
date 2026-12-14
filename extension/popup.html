@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatsTranslate 设置</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", sans-serif; width: 320px; margin: 0; padding: 14px; color: #1f2937; font-size: 13px; }
+  h1 { font-size: 16px; margin: 0 0 10px; color: #0f766e; }
+  label { display: block; margin: 10px 0 4px; font-weight: 600; }
+  input[type=text], select { width: 100%; box-sizing: border-box; padding: 7px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+  .row label { margin: 0; font-weight: normal; }
+  button { background: #0f766e; color: #fff; border: none; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+  button:hover { background: #115e59; }
+  .phrases { margin-top: 12px; max-height: 220px; overflow-y: auto; }
+  .phrase { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f0f0f0; }
+  .phrase span { flex: 1; }
+  .phrase button { padding: 3px 8px; font-size: 12px; }
+  .note { color: #6b7280; font-size: 11px; line-height: 1.5; margin-top: 10px; }
+  .cat { color: #0f766e; font-size: 11px; }
+</style>
+</head>
+<body>
+  <h1>🌐 WhatsTranslate</h1>
+  <label>翻译网关地址</label>
+  <input type="text" id="gateway" placeholder="http://127.0.0.1:8765">
+  <label>我的语言（译文显示）</label>
+  <select id="myLang"></select>
+  <div class="row"><input type="checkbox" id="autoIncoming"><label for="autoIncoming">收到消息自动显示译文</label></div>
+  <button id="save">保存设置</button>
+
+  <div class="phrases">
+    <label>外贸话术（点"插入"填进输入框，自己确认发送）</label>
+    <div id="phraseList">加载中…</div>
+  </div>
+  <div class="note">本插件只辅助翻译显示与话术插入，不自动发消息、不模拟人工。需先启动翻译网关。</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
