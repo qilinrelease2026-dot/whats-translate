@@ -2,198 +2,111 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <meta name="theme-color" content="#0f766e">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>WhatsTranslate · 外贸翻译话术</title>
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>听译 · 语音转中文</title>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-  :root { --teal:#0f766e; --bg:#f5f7f6; --card:#fff; --line:#e3e8e6; --txt:#1f2937; --muted:#6b7280; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,"Segoe UI","PingFang SC",sans-serif; background:var(--bg); color:var(--txt); font-size:15px; padding-bottom:40px; }
-  header { background:var(--teal); color:#fff; padding:18px 16px 14px; }
-  header h1 { margin:0; font-size:19px; }
-  header p { margin:5px 0 0; opacity:.85; font-size:12px; }
-  .wrap { max-width:560px; margin:0 auto; padding:14px; }
-  .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
-  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 4px; }
-  select,textarea,input[type=text] { width:100%; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:15px; background:#fff; font-family:inherit; }
-  textarea { min-height:84px; resize:vertical; }
-  .btn { display:block; width:100%; background:var(--teal); color:#fff; border:none; border-radius:9px; padding:12px; font-size:15px; font-weight:600; margin-top:10px; }
-  .btn.sec { background:#e7f4f1; color:var(--teal); }
-  .out { margin-top:10px; background:#f0faf7; border-left:3px solid var(--teal); border-radius:6px; padding:10px; font-size:16px; line-height:1.6; word-break:break-word; min-height:20px; }
-  .phrases { display:flex; flex-wrap:wrap; gap:7px; }
-  .chip { background:#eef6f4; border:1px solid #d5ebe6; color:var(--teal); border-radius:16px; padding:6px 11px; font-size:13px; cursor:pointer; }
-  .chip:active { background:#d5ebe6; }
-  .note { font-size:12px; color:var(--muted); line-height:1.6; }
-  .steps { font-size:13px; line-height:1.8; }
-  .steps b { color:var(--teal); }
-  .tag { display:inline-block; background:#e7f4f1; color:var(--teal); font-size:11px; border-radius:10px; padding:2px 8px; margin-right:6px; }
-  .toast { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); background:#1f2937; color:#fff; padding:9px 16px; border-radius:20px; font-size:13px; opacity:0; transition:opacity .25s; z-index:99; }
+  :root { --teal:#0f766e; --bg:#f2f5f4; --card:#fff; --muted:#6b7280; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system,"Segoe UI","PingFang SC",sans-serif; background:var(--bg); color:#1f2937; min-height:100vh; display:flex; flex-direction:column; }
+  header { background:var(--teal); color:#fff; padding:22px 20px 18px; }
+  header h1 { margin:0; font-size:22px; font-weight:700; }
+  header p { margin:6px 0 0; opacity:.9; font-size:13px; }
+  main { flex:1; padding:18px 16px; max-width:520px; margin:0 auto; width:100%; }
+  .bigbtn { width:100%; border:none; border-radius:18px; background:var(--teal); color:#fff; font-size:20px; font-weight:700; padding:26px 16px; box-shadow:0 6px 18px rgba(15,118,110,.28); transition:transform .1s, background .2s; }
+  .bigbtn:active { transform:scale(.98); }
+  .bigbtn.rec { background:#dc2626; box-shadow:0 6px 18px rgba(220,38,38,.3); }
+  .hint { text-align:center; color:var(--muted); font-size:13px; margin:14px 4px 0; line-height:1.6; }
+  .status { text-align:center; color:var(--muted); font-size:14px; margin-top:18px; min-height:20px; }
+  .filebtn { display:block; text-align:center; background:#e7f4f1; color:var(--teal); border-radius:14px; font-size:16px; font-weight:600; padding:16px; margin-top:12px; cursor:pointer; }
+  .result { display:none; background:var(--card); border-radius:16px; padding:18px; margin-top:18px; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  .result.show { display:block; }
+  .result .label { font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .result .zh { font-size:22px; font-weight:700; line-height:1.5; word-break:break-word; }
+  .result .orig { font-size:13px; color:var(--muted); margin-top:12px; line-height:1.5; word-break:break-word; }
+  .result .acts { display:flex; gap:10px; margin-top:16px; }
+  .result .acts button { flex:1; border:none; border-radius:10px; padding:13px; font-size:15px; font-weight:600; }
+  .btn-copy { background:var(--teal); color:#fff; }
+  .btn-again { background:#e7f4f1; color:var(--teal); }
+  .toast { position:fixed; left:50%; bottom:36px; transform:translateX(-50%); background:#1f2937; color:#fff; padding:11px 20px; border-radius:24px; font-size:14px; opacity:0; transition:opacity .25s; z-index:99; white-space:nowrap; }
   .toast.on { opacity:1; }
-  .voice-btn { display:block; width:100%; background:#0f766e; color:#fff; border:none; border-radius:9px; padding:14px; font-size:16px; font-weight:600; margin-top:6px; }
-  .voice-btn.rec { background:#dc2626; }
-  .voice-row { display:flex; gap:8px; margin-top:8px; }
-  .voice-row .btn, .voice-row .voice-btn { margin-top:0; }
-  .file-label { display:block; text-align:center; background:#e7f4f1; color:#0f766e; border-radius:9px; padding:12px; font-size:14px; font-weight:600; cursor:pointer; }
-  .origin { background:#fff8e6; border-left:3px solid #d97706; border-radius:6px; padding:10px; font-size:14px; line-height:1.6; word-break:break-word; margin-top:8px; }
-  .voice-status { font-size:12px; color:#6b7280; margin-top:8px; min-height:16px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>🌐 WhatsTranslate</h1>
-  <p>外贸翻译话术 · 手机端辅助工具</p>
+  <h1>听译</h1>
+  <p>客户说外语听不懂？按一下，立刻出中文</p>
 </header>
 
-<div class="wrap">
-  <div class="card">
-    <label>客户语言</label>
-    <select id="tgt"></select>
-    <label>输入中文</label>
-    <textarea id="src" placeholder="输入要发给客户的话…"></textarea>
-    <button class="btn" id="do">翻译</button>
-    <div class="out" id="out">译文会显示在这里（翻完自动复制）</div>
-  </div>
+<main>
+  <button class="bigbtn" id="rec">🎤 点一下开始，说完再点一下</button>
+  <p class="hint">播放客户语音条时按这里录音；<br>或点下面「选语音文件」直接转。</p>
+  <label class="filebtn">📁 选语音文件
+    <input type="file" id="vfile" accept="audio/*" style="display:none">
+  </label>
+  <div class="status" id="status"></div>
 
-  <div class="card">
-    <div class="tag">🎤 语音转文字</div>
-    <p class="note">客户发来语音听不懂？录音播放或选语音文件，自动转文字并译成中文。</p>
-    <button class="voice-btn" id="rec">● 按住录音 / 点开始录音</button>
-    <div class="voice-status" id="vstatus"></div>
-    <div class="voice-row">
-      <label class="file-label">＋ 选语音文件
-        <input type="file" id="vfile" accept="audio/*" style="display:none">
-      </label>
+  <div class="result" id="result">
+    <div class="label">中文译文</div>
+    <div class="zh" id="zh"></div>
+    <div class="orig" id="orig"></div>
+    <div class="acts">
+      <button class="btn-copy" id="copy">复制中文</button>
+      <button class="btn-again" id="again">重新录</button>
     </div>
-    <div class="origin" id="vorig" style="display:none"></div>
-    <div class="out" id="vout" style="display:none"></div>
   </div>
-
-  <div class="card">
-    <div class="tag">话术库</div>
-    <p class="note">点一下填入，改好再翻译复制</p>
-    <div class="phrases" id="phrases"></div>
-  </div>
-
-  <div class="card steps">
-    <b>三步就够了</b><br>
-    <b>看客户语音</b>：点上面录音 → 出中文（不用复制，看一眼就行）。<br>
-    <b>回客户</b>：输入中文 → 点翻译 → 自动复制，去 WhatsApp 粘贴发送。<br>
-    <span class="note">文字消息在安卓/苹果会自动弹译文通知，不用打开本页（见安装说明）。</span>
-  </div>
-</div>
+</main>
 
 <div class="toast" id="toast"></div>
 <script>
-const $ = (id) => document.getElementById(id);
-const DEFAULT_GATEWAY = location.origin.startsWith("http") && !location.origin.includes("null")
-  ? location.origin : "http://127.0.0.1:8765";
-// 可点设置改网关（自建服务器时用）：在 URL 后加 ?gw=https://你的地址
-const GW = new URLSearchParams(location.search).get("gw") || DEFAULT_GATEWAY;
+const $ = id => document.getElementById(id);
+const GW = new URLSearchParams(location.search).get("gw") ||
+  (location.origin.startsWith("http") ? location.origin : "http://127.0.0.1:8765");
 
-const FALLBACK_LANGS = [
-  {code:"en",name:"英语"},{code:"ru",name:"俄语"},{code:"es",name:"西班牙语"},
-  {code:"fr",name:"法语"},{code:"de",name:"德语"},{code:"ar",name:"阿拉伯语"},
-  {code:"pt",name:"葡萄牙语"},{code:"tr",name:"土耳其语"},{code:"ja",name:"日语"},
-  {code:"ko",name:"韩语"},{code:"vi",name:"越南语"},{code:"hi",name:"印地语"}
-];
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("on"); setTimeout(()=>t.classList.remove("on"),1800); }
+const b64 = blob => new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(",")[1]);r.onerror=rej;r.readAsDataURL(blob);});
 
-function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("on"); setTimeout(()=>t.classList.remove("on"),1500); }
-
-async function init(){
-  const sel=$("tgt");
+async function send(blob, mime){
+  $("status").textContent="正在识别并翻译…";
+  $("result").classList.remove("show");
   try{
-    const r=await fetch(GW+"/api/languages");
-    if(r.ok){const d=await r.json(); sel.innerHTML="";
-      for(const l of d.languages){const o=document.createElement("option");o.value=l.code;o.textContent=l.name+" / "+l.en;sel.appendChild(o);}
-      sel.value="en"; return;}
-  }catch(e){}
-  sel.innerHTML="";
-  for(const l of FALLBACK_LANGS){const o=document.createElement("option");o.value=l.code;o.textContent=l.name;sel.appendChild(o);}
+    const r = await fetch(GW+"/api/transcribe",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({audio:await b64(blob),mime:mime||"audio/webm",filename:"voice.webm",target:"zh"})});
+    const d = await r.json();
+    if(!d.ok){ $("status").textContent=(d.hint||d.error||"没听清，请重录"); return; }
+    $("zh").textContent = d.translated || d.text;
+    $("orig").textContent = d.source ? "["+d.source+"] "+d.text : d.text;
+    $("result").classList.add("show");
+    $("status").textContent="";
+    try{ await navigator.clipboard.writeText($("zh").textContent); toast("✓ 已复制，可直接粘贴"); }catch(e){}
+  }catch(e){ $("status").textContent="连不上翻译服务，请检查网络"; }
 }
 
-$("do").addEventListener("click",async()=>{
-  const text=$("src").value.trim(); if(!text){toast("先输入中文");return;}
-  const target=$("tgt").value;
-  $("out").textContent="翻译中…";
-  try{
-    const r=await fetch(GW+"/api/translate",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({text,source:"zh",target})});
-    const d=await r.json();
-    const t=(d.ok&&d.text)?d.text:"";
-    $("out").textContent=t||(text+"（翻译服务不可用，请检查网关）");
-    if(t){ try{await navigator.clipboard.writeText(t);toast("✓ 已复制，去 WhatsApp 粘贴");}catch(e){} }
-  }catch(e){$("out").textContent="翻译服务不可用，请检查网关地址";}
-});
-
-async function loadPhrases(){
-  try{
-    const r=await fetch(GW+"/api/phrases");
-    if(!r.ok)return;
-    const d=await r.json();
-    const box=$("phrases"); box.innerHTML="";
-    for(const p of d.phrases){const c=document.createElement("div");c.className="chip";c.textContent=p.zh;
-      c.addEventListener("click",()=>{$("src").value=p.zh;toast("已填入，可修改后翻译");});box.appendChild(c);}
-  }catch(e){}
-}
-
-// ===== 语音转文字 =====
-let mediaRecorder=null, chunks=[], recording=false;
-
-function blobToB64(blob){
-  return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(",")[1]);r.onerror=rej;r.readAsDataURL(blob);});
-}
-
-async function doTranscribe(blob, filename, mime){
-  $("vstatus").textContent="转写中…（首次可能要下载模型，稍等）";
-  $("vorig").style.display="none"; $("vout").style.display="none";
-  try{
-    const b64=await blobToB64(blob);
-    const r=await fetch(GW+"/api/transcribe",{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({audio:b64,mime:mime||"audio/webm",filename:filename||"voice.webm",target:"zh"})});
-    const d=await r.json();
-    if(!d.ok){
-      $("vstatus").textContent=(d.hint||d.error||"转写失败")+(d.engine==="noop"?"":"（"+d.engine+"）");
-      return;
-    }
-    $("vstatus").textContent="🎤 AI 转写"+(d.demo?"（演示）":"")+" · 原文语言 "+(d.source||"自动");
-    $("vorig").style.display="block";
-    $("vorig").textContent="原文："+d.text;
-    $("vout").style.display="block";
-    $("vout").textContent=d.translated||"（未生成译文）";
-    if(d.translated){ try{await navigator.clipboard.writeText(d.translated);toast("✓ 译文已复制，可直接粘贴");}catch(e){} }
-  }catch(e){ $("vstatus").textContent="转写服务不可用，请检查网关地址"; }
-}
-
-$("rec").addEventListener("click",async()=>{
-  if(!navigator.mediaDevices||!window.MediaRecorder){toast("浏览器不支持录音，请用选文件");return;}
-  if(!recording){
+let rec=null, chunks=[], on=false;
+$("rec").addEventListener("click", async ()=>{
+  if(!navigator.mediaDevices||!window.MediaRecorder){ toast("请用下面的「选语音文件」"); return; }
+  if(!on){
     try{
-      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-      chunks=[]; mediaRecorder=new MediaRecorder(stream);
-      mediaRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-      mediaRecorder.onstop=()=>{
-        stream.getTracks().forEach(t=>t.stop());
-        const blob=new Blob(chunks,{type:mediaRecorder.mimeType||"audio/webm"});
-        doTranscribe(blob,"voice.webm",blob.type);
-      };
-      mediaRecorder.start(); recording=true;
-      $("rec").classList.add("rec"); $("rec").textContent="■ 停止录音";
-      $("vstatus").textContent="录音中…再点一次停止";
-    }catch(e){toast("麦克风权限被拒绝");}
+      const s=await navigator.mediaDevices.getUserMedia({audio:true});
+      chunks=[]; rec=new MediaRecorder(s);
+      rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
+      rec.onstop=()=>{ s.getTracks().forEach(t=>t.stop()); send(new Blob(chunks,{type:rec.mimeType||"audio/webm"}),rec.mimeType); };
+      rec.start(); on=true;
+      $("rec").classList.add("rec"); $("rec").textContent="■ 说完点一下结束";
+      $("status").textContent="正在录音…";
+    }catch(e){ toast("需允许麦克风权限"); }
   }else{
-    mediaRecorder.stop(); recording=false;
-    $("rec").classList.remove("rec"); $("rec").textContent="● 按住录音 / 点开始录音";
+    rec.stop(); on=false;
+    $("rec").classList.remove("rec"); $("rec").textContent="🎤 点一下开始，说完再点一下";
   }
 });
 
-$("vfile").addEventListener("change",e=>{
-  const f=e.target.files[0]; if(!f)return;
-  doTranscribe(f,f.name,f.type||"audio/mpeg");
-});
-
-init(); loadPhrases();
+$("vfile").addEventListener("change",e=>{ const f=e.target.files[0]; if(f) send(f, f.type||"audio/mpeg"); });
+$("copy").addEventListener("click",async()=>{ try{await navigator.clipboard.writeText($("zh").textContent);toast("✓ 已复制");}catch(e){} });
+$("again").addEventListener("click",()=>{ $("result").classList.remove("show"); $("status").textContent=""; $("rec").click(); });
 </script>
 </body>
 </html>
