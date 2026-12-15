@@ -53,9 +53,12 @@ os.environ.pop("ZHIPUAI_API_KEY", None)
 os.environ.pop("LIBRETRANSLATE_URL", None)
 r = TranslationRouter()
 check(r.mode in ("api_first", "privacy_first"), "默认策略合法")
+# 关闭免费兜底引擎，模拟"什么都没配"的纯降级失败场景
+r.free.enabled = False
 res = r.translate("hello", "en", "zh")
 check(res.text == "hello" and res.ok is False and res.engine == "failed",
       "无引擎时原文返回不假装成功", f"got {res}")
+r.free.enabled = True
 # 模拟主引擎失败、降级成功
 class FakePrimary(GLMEngine):
     def translate(self, t, s, tg): return TranslationResult(t, "glm", False, "HTTP 429")

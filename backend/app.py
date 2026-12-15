@@ -13,6 +13,28 @@ import re
 from pathlib import Path
 from typing import Optional
 
+
+def _load_dotenv():
+    """启动时加载 backend/.env 到环境变量（不依赖第三方库）。
+
+    已存在的环境变量优先，.env 只补全缺失项。这让部署沙箱能带上配置，
+    而不必把密钥写进 startCmd（那会破坏 PORT 注入）。
+    """
+    env_path = Path(__file__).resolve().parent / ".env"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, val = line.partition("=")
+        key, val = key.strip(), val.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = val
+
+
+_load_dotenv()
+
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -65,6 +87,7 @@ def health():
     return {"ok": True, "mode": router.mode,
             "glm": bool(router.primary.api_key),
             "libre": bool(router.fallback.base),
+            "free": router.free.enabled,
             "asr": asr_router.configured(),
             "asr_demo": asr_router.demo.enabled}
 
@@ -221,5 +244,8 @@ if _EXT_DIR.exists():
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host=os.getenv("HOST", "127.0.0.1"),
-                port=int(os.getenv("PORT", "8765")))
+    # 部署沙箱会注入 PORT 环境变量：此时必须绑 0.0.0.0，否则外部访问不到。
+    # 本地直接运行（无 PORT）时仍绑 127.0.0.1，避免把服务暴露到局域网。
+    _in_container = bool(os.getenv("PORT"))
+    _host = os.getenv("HOST") or ("0.0.0.0" if _in_container else "127.0.0.1")
+    uvicorn.run(app, host=_host, port=int(os.getenv("PORT", "8765")))

@@ -228,19 +228,99 @@ class LibreEngine(BaseEngine):
             return []
 
 
+class MyMemoryEngine(BaseEngine):
+    """免费无 key 的在线兜底：MyMemory 公共翻译接口。
+
+    匿名可用（约 5000 字符/天/IP），无需注册。默认启用，让线上部署在没有
+    任何 key 时也能翻译。文本会发往 MyMemory——隐私敏感场景请用自托管
+    LibreTranslate 或把 TRANSLATE_FREE=0 关闭本引擎。
+    """
+    name = "mymemory"
+
+    # 项目语种码 -> MyMemory langpair 码
+    _PAIR = {
+        "zh": "zh-CN", "en": "en", "ru": "ru", "es": "es", "fr": "fr",
+        "de": "de", "ja": "ja", "ko": "ko", "ar": "ar", "pt": "pt",
+        "it": "it", "nl": "nl", "pl": "pl", "tr": "tr", "vi": "vi",
+        "th": "th", "id": "id", "hi": "hi", "he": "he", "uk": "uk",
+        "cs": "cs", "sv": "sv", "da": "da", "fi": "fi", "no": "no",
+        "ro": "ro", "el": "el", "hu": "hu", "bg": "bg", "fa": "fa",
+        "ur": "ur", "bn": "bn", "ta": "ta", "te": "te", "ms": "ms",
+    }
+
+    def __init__(self):
+        self.enabled = os.getenv("TRANSLATE_FREE", "1") != "0"
+        self.endpoint = os.getenv(
+            "MYMEMORY_URL", "https://api.mymemory.translated.net/get")
+        # 用一个邮箱做额度标识：MyMemory 匿名额度按出口 IP 算（共享 IP 易 429），
+        # 带 de=邮箱 后额度按邮箱算，更高且不受共享 IP 影响。可用 | 分隔多个轮换。
+        _default_email = "whatstranslate.opensource@proton.me"  # 内置额度标识，可被 .env 覆盖
+        raw = os.getenv("MYMEMORY_EMAIL", _default_email)
+        self.emails = [e.strip() for e in raw.split("|")
+                       if e.strip() and "@" in e]
+        self._email_idx = 0
+
+    def translate(self, text: str, source: str, target: str) -> TranslationResult:
+        if not text or not text.strip():
+            return TranslationResult(text, self.name, False, "empty")
+        if not self.enabled:
+            return TranslationResult(text, self.name, False, "disabled")
+        src = self._PAIR.get(source or "", "auto")
+        tgt = self._PAIR.get(target, target)
+        if src == tgt:
+            return TranslationResult(text, self.name, False, "noop")
+        pair = f"{src}|{tgt}"
+        # 有邮箱就从当前游标开始轮换，逐个试到成功；没有邮箱就匿名试一次
+        candidates = []
+        if self.emails:
+            n = len(self.emails)
+            candidates = [self.emails[(self._email_idx + i) % n] for i in range(n)]
+        else:
+            candidates = [""]
+        last_err = "quota"
+        try:
+            with httpx.Client(timeout=30) as client:
+                for email in candidates:
+                    params = {"q": text, "langpair": pair}
+                    if email:
+                        params["de"] = email
+                    try:
+                        resp = client.get(self.endpoint, params=params)
+                        resp.raise_for_status()
+                    except httpx.HTTPStatusError as exc:
+                        last_err = f"HTTP {exc.response.status_code}"
+                        continue
+                    data = resp.json()
+                    if data.get("quotaFinished"):
+                        last_err = "quota"
+                        continue
+                    out = (data.get("responseData") or {}).get("translatedText", "")
+                    if not out or out.strip().lower() == text.strip().lower():
+                        last_err = str(data.get("responseDetails") or "empty")[:80]
+                        continue
+                    if email:
+                        self._email_idx = self.emails.index(email)
+                    return TranslationResult(out, self.name, True)
+            return TranslationResult(text, self.name, False, last_err)
+        except Exception as exc:
+            return TranslationResult(text, self.name, False, type(exc).__name__)
+
+
 # ---------------- 路由：主引擎 + 自动降级 ----------------
 class TranslationRouter:
     def __init__(self):
         self.primary = GLMEngine()
         self.fallback = LibreEngine()
+        self.free = MyMemoryEngine()
         # 策略：api_first = 主API优先；privacy_first = 自托管优先（隐私场景）
         self.mode = os.getenv("TRANSLATE_MODE", "api_first")
 
     def translate(self, text: str, source: str, target: str) -> TranslationResult:
         if not text or not text.strip() or source == target:
             return TranslationResult(text, "noop", False, "noop")
-        order = [self.primary, self.fallback] if self.mode == "api_first" \
+        base = [self.primary, self.fallback] if self.mode == "api_first" \
             else [self.fallback, self.primary]
+        order = base + [self.free]   # 免费在线兜底垫底，前面都失败才用
         errors = []
         last = None
         for engine in order:

@@ -8,10 +8,18 @@ WhatsApp 来消息 → 系统通知里带着原文 → 自动化 App 抓到通�
 
 全程只读取系统通知、只调你自己的翻译服务，不碰 WhatsApp 账号、不自动回复、不模拟人工。
 
+## 已部署的网关（可直接用）
+
+项目自带一个已上线的网关，无需自己部署，直接填这个地址即可：
+```
+https://whats-translate-gw-31070.app.workbuddy.host/api/t?sharecode=Q53VAFNIND
+```
+下方 URL 里的 `http://<你的网关地址>:8765/api/t` 换成上面这行即可（`sharecode` 参数要保留）。
+
 ## 准备
 
 1. 安装 **MacroDroid**（免费版够用，应用商店搜「MacroDroid」）。
-2. 翻译网关部署在公网且可访问（本地 `127.0.0.1` 手机连不上，需填服务器地址，见下方「网关地址」）。
+2. 翻译网关用上面已部署的地址，或自己部署（本地 `127.0.0.1` 手机连不上）。
 3. WhatsApp 通知须显示消息内容：WhatsApp → 设置 → 通知 → 开启「显示预览 / Show previews」。
 
 ## 配置（一次，约 5 分钟）
@@ -29,9 +37,10 @@ WhatsApp 来消息 → 系统通知里带着原文 → 自动化 App 抓到通�
    - Method: `GET`
    - URL 填：
      ```
-     http://<你的网关地址>:8765/api/t?text={notification_text}&to=zh
+     https://whats-translate-gw-31070.app.workbuddy.host/api/t?sharecode=Q53VAFNIND&text={notification_text}&to=zh
      ```
    - `{notification_text}` 是 MacroDroid 的变量，在文本框里点右侧变量按钮选「Notification text」插入。
+   - 若变量含中文/西语等特殊字符，MacroDroid 的 HTTP 动作会自动 URL 编码；不放心可加一个「URL Encode」动作处理后再拼接。
    - 响应存到变量：新建一个字符串变量 `translated`，把响应体（Response）存进去。
 
 2. `Set Clipboard`（可选，方便复制译文回 WhatsApp）

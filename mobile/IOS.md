@@ -2,9 +2,17 @@
 
 iOS 系统不允许第三方 App 监听其他 App 的通知，所以做不到安卓那种「来消息自动弹译文」。苹果能做到的最便捷方式是**快捷指令**：在 WhatsApp 里选中文字或复制后，跑一下快捷指令直接出译文，不用打开网页、不用切换 App。
 
+## 已部署的网关（可直接用）
+
+项目自带已上线的网关，无需自己部署。快捷指令里 URL 填：
+```
+https://whats-translate-gw-31070.app.workbuddy.host/api/t?sharecode=Q53VAFNIND&text=
+```
+在 `text=` 后面插入剪贴板/分享文本即可，`sharecode` 参数必须保留。
+
 ## 准备
 
-1. 网关部署在公网且可访问（手机连不上 `127.0.0.1`）。
+1. 网关用上面已部署的地址，或自己部署（手机连不上 `127.0.0.1`）。
 2. 用「快捷指令」App（iOS 自带）新建指令。
 
 ## 建快捷指令（一次，约 3 分钟）
@@ -17,7 +25,7 @@ iOS 系统不允许第三方 App 监听其他 App 的通知，所以做不到安
 2. **获取 URL 内容**（Get Contents of URL）
    - URL：
      ```
-     http://<你的网关地址>:8765/api/t?text=
+     https://whats-translate-gw-31070.app.workbuddy.host/api/t?sharecode=Q53VAFNIND&text=
      ```
    - 在 `text=` 后面插入「魔法变量」里的剪贴板内容（或分享传入的文本），并做 URL 编码（快捷指令会自动编码，若失败加「URL Encode」动作）。
    - `to` 固定填 `zh`，或让它先检测。
