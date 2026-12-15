@@ -199,8 +199,8 @@ a{color:var(--brand)}
   <div class="limit"><span class="zh"><b>iOS 的硬限制：</b>第三方不能改 WhatsApp 聊天界面里的文字，只能"另弹一条译文通知"，原消息还在。这是系统沙盒限制，任何工具都绕不过——不是本项目的缺陷。</span><span class="en"><b>Hard iOS limit:</b> third parties can't rewrite text inside WhatsApp's chat UI — only a separate translation notification, original stays. This is an OS sandbox limit no tool can bypass; not a flaw in this project.</span></div>
 
   <h3><span class="zh">写消息（中文 → 对方语言）</span><span class="en">Writing a message (your language → theirs)</span></h3>
-  <p class="zh">两端通用：打开网关的手机页 <a href="https://whats-translate-gw-31070.app.workbuddy.host/m?sharecode=Q53VAFNIND">/m</a>（可加到桌面成 PWA），输入中文译成对方语言，复制后粘到 WhatsApp。快捷指令里把 <code>to=zh</code> 改成 <code>to=en/es/ru/ar/pt</code> 即可。</p>
-  <p class="en">Both platforms: open the gateway's mobile page <a href="https://whats-translate-gw-31070.app.workbuddy.host/m?sharecode=Q53VAFNIND">/m</a> (add to home screen as a PWA), translate your text into their language, copy and paste into WhatsApp. In Shortcuts, change <code>to=zh</code> to <code>to=en/es/ru/ar/pt</code>.</p>
+  <p class="zh"><b>手机页 <a href="https://whats-translate-gw-31070.app.workbuddy.host/m?sharecode=Q53VAFNIND">/m</a> 只做语音听译，没有文字输入框</b>——这是为了极度简约。写消息用这两种方式：电脑端输入中文点「译→发」，只填输入框、自己点发送；手机上在自动化/快捷指令里把 <code>/api/t</code> 的 <code>to=zh</code> 改成 <code>to=en/es/ru/ar/pt</code>，返回纯文本，复制后粘到 WhatsApp。</p>
+  <p class="en"><b>The mobile page <a href="https://whats-translate-gw-31070.app.workbuddy.host/m?sharecode=Q53VAFNIND">/m</a> is voice-only by design — no text box.</b> To write: on desktop type your text and click "Translate→Send" (fills the input only; you press send). On phone, change <code>to=zh</code> to <code>to=en/es/ru/ar/pt</code> in your automation/Shortcut that calls <code>/api/t</code>, then copy the plain-text result into WhatsApp.</p>
 </section>
 
 <!-- 4. 语音 -->

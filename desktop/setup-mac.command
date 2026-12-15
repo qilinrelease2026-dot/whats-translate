@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # WhatsTranslate - create standalone app shortcuts (macOS / Linux)
-# Opens WhatsApp Web and the phrasebook in a browser app window,
+# Opens WhatsApp Web and the one-tap voice translator in a browser app window,
 # where the Chrome/Edge translation extension works normally.
 set -euo pipefail
 
@@ -72,7 +72,7 @@ LAUNCH
     echo " [OK] $name.app"
   }
   make_app "WhatsApp Work" "https://web.whatsapp.com" "whatsapp-work"
-  make_app "WhatsTranslate Phrasebook" "$GATEWAY/m" "phrasebook"
+  make_app "WhatsTranslate Voice" "$GATEWAY/m" "voice"
   echo ""
   echo " Note: on first open, right-click the .app and choose Open"
   echo " if macOS warns about an unidentified developer."
@@ -97,7 +97,7 @@ DESKTOP
     echo " [OK] $file"
   }
   make_desktop "WhatsApp Work" "https://web.whatsapp.com" "whatsapp"
-  make_desktop "WhatsTranslate Phrasebook" "$GATEWAY/m" "phrasebook"
+  make_desktop "WhatsTranslate Voice" "$GATEWAY/m" "voice"
   echo ""
   echo " Launchers created in $DEST (find them in your app menu)."
 fi

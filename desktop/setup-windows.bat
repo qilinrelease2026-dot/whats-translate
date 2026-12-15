@@ -8,7 +8,7 @@ echo  WhatsTranslate - Desktop Shortcut Setup  (Windows)
 echo ============================================================
 echo.
 echo  Creates two desktop shortcuts that open WhatsApp Web and
-echo  the phrasebook in a clean app window, where the browser
+echo  the one-tap voice translator in a clean app window, where the browser
 echo  translation extension works. The official WhatsApp desktop
 echo  app is NOT supported by browser extensions.
 echo.
@@ -48,7 +48,7 @@ echo  Creating shortcuts on: %DESKTOP%
 echo.
 
 call :mk "WhatsApp Work" "https://web.whatsapp.com"
-call :mk "WhatsTranslate Phrasebook" "%GATEWAY%/m"
+call :mk "WhatsTranslate Voice" "%GATEWAY%/m"
 
 echo.
 echo ============================================================

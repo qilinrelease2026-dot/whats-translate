@@ -47,14 +47,14 @@ Short answer: **every desktop setup has a working translation path** — Chrome/
 Don't want to click through the install steps? These scripts create two desktop shortcuts:
 
 - **WhatsApp Work** — opens `web.whatsapp.com` in App Mode (no address bar, standalone window)
-- **WhatsTranslate Phrasebook** — opens the mobile phrasebook page (also useful on a desktop)
+- **WhatsTranslate Voice** — opens the one-button "listen & translate" page (tap to record or pick audio, get Chinese instantly)
 
 | OS | Script | How to run |
 |---|---|---|
 | Windows | `setup-windows.bat` | Double-click; shortcuts are created on your desktop |
 | macOS / Linux | `setup-mac.command` | Run `bash setup-mac.command` in a terminal, or chmod +x and double-click |
 
-The scripts find Chrome or Edge automatically and tell you if neither is installed. The phrasebook URL defaults to `http://127.0.0.1:8765/m` — edit it in the script to point to your own gateway (e.g. a deployed domain).
+The scripts find Chrome or Edge automatically and tell you if neither is installed. The voice page URL defaults to `http://127.0.0.1:8765/m` — edit it in the script to point to your own gateway (e.g. a deployed domain).
 
 **Note**: App Mode still needs an installed browser and extension. Install the translation extension and sign in to WhatsApp Web in the browser first, then use the shortcut.
 
@@ -84,7 +84,7 @@ Yes — PWA-installed windows support system notifications, just like the deskto
 This tool only *displays translations*: no login automation, no bulk messaging, no auto-sending, no unofficial protocol clients — a human still presses send every time. That is the compliance line. No tool can guarantee absolute account safety; follow WhatsApp's Terms of Service.
 
 **Q: Does it work on mobile?**
-No — extensions don't run in mobile browsers. On mobile, use WhatsApp's built-in translation to read messages and the phrasebook page to translate and copy what you want to send.
+No — extensions don't run in mobile browsers. On mobile, text translation comes from notification automations / Shortcuts, and voice uses the one-button listen & translate page. You still review and send messages yourself.
 
 **Q: What if I can't install software on a work computer?**
 The web version needs no installation at all — just open it in Chrome / Edge. PWA install is a browser action and normally needs no admin rights.
@@ -96,7 +96,7 @@ The web version needs no installation at all — just open it in Chrome / Edge. 
 - This tool is a **translation aid**, not a bot: no auto-reply, no impersonation of a human, no bypassing platform controls.
 - **Browsers**: Chrome / Edge use the extension; Firefox / Safari / Opera use the userscript — all major browsers are covered.
 - **Desktop**: the Windows official app uses the injection script; the macOS official app is native and cannot be injected — use a standalone window or the userscript instead (near-identical experience).
-- **Mobile**: neither extension nor script can run; use WhatsApp's built-in translation to read and the phrasebook page to translate + copy what you send.
+- **Mobile**: neither extension nor script can run; text uses notification automation / Shortcuts, voice uses the one-button listen & translate page (see mobile docs).
 - The injection method only reads your already logged-in window's DOM, shows translations and fills the compose box — no repackaging, no cookie theft, no auto-sending.
 
 ---

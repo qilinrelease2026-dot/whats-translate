@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-开源的外贸多语言翻译网关 + WhatsApp Web 浏览器插件 + 手机端话术页。
+开源的外贸多语言翻译网关 + WhatsApp Web 浏览器插件 + 手机端单按钮「听译」页。
 
 > 📖 **[完整使用指南 & 怎么赚钱（电脑端 / 手机端 / 安卓 / 苹果 / 语音 / 变现）](GUIDE.html)** — 单页、中英切换、手机友好。
 
@@ -19,9 +19,9 @@
 
 ```
            你的浏览器                  你的手机
-        (WhatsApp Web)               (浏览器/PWA)
+        (WhatsApp Web)            (单按钮听译页 /m)
               │                           │
-        Chrome 插件                  手机话术页
+        Chrome 插件                  通知自动化
               │                           │
               └──────── HTTP ─────────────┘
                              │
@@ -47,7 +47,7 @@
 | `extension/` | Manifest V3 Chrome/Edge 插件：收到的消息下方显示译文，语音条下方显示转写原文+译文；"译→发"按钮翻译草稿（仍由你点发送） |
 | `extension/demo.html` | 本地演示页：仿真 WhatsApp，无需登录即可预览文字与语音翻译 |
 | `userscript/` | 油猴脚本：同样功能覆盖 Firefox / Safari / Opera / Chrome / Edge（[说明](userscript/README.zh-CN.md)） |
-| `mobile/` | 手机端：PWA 话术页(`/m`)，加安卓通知自动翻译配置([ANDROID.md](mobile/ANDROID.md))与苹果快捷指令([IOS.md](mobile/IOS.md)) |
+| `mobile/` | 手机端：刻意做成极简的单按钮听译页(`/m`，无文字输入框)，加安卓通知翻译/语音半自动配置([ANDROID.md](mobile/ANDROID.md))与苹果快捷指令([IOS.md](mobile/IOS.md)) |
 | `desktop/` | 桌面全方案：独立窗口、Windows 官方客户端注入、各系统指南（[desktop/README.zh-CN.md](desktop/README.zh-CN.md)） |
 
 ## 快速开始
@@ -59,7 +59,7 @@ cp ../.env.example .env      # 填 ZHIPUAI_API_KEY，可选填 LIBRETRANSLATE_UR
 python app.py                # http://127.0.0.1:8765
 ```
 
-`/docs` 看接口文档，`/m` 是手机页。
+`/docs` 看接口文档；`/m` 是纯语音听译页：点一下开始录，再点一下出中文。
 
 **Chrome 插件**：`chrome://extensions` → 开发者模式 → 加载已解压的扩展 → 选 `extension/` 目录 → 在弹窗里设网关地址。
 
@@ -67,10 +67,11 @@ python app.py                # http://127.0.0.1:8765
 
 - **安卓（自动）**：用免费的 MacroDroid 宏监听 WhatsApp 通知，调网关翻译后直接弹译文通知——不用打开 App、不用复制。完整步骤见 [mobile/ANDROID.md](mobile/ANDROID.md)。
 - **苹果**：iOS 27+ 可用"收到通知"自动化自动弹译文通知；旧系统用快捷指令翻译复制/分享的文本。全自动受 iOS 系统限制，见 [mobile/IOS.md](mobile/IOS.md)。
-- **手机语音**：`/m` 的 PWA 页新增语音区——把客户的语音条录音或选音频文件，即可返回转写原文 + 中文译文（走 `/api/transcribe`）。已部署的线上网关启用了免费本地引擎（`asr: ["local"]`），开箱可用。
-- `/m` 页也可用于**写**消息前先翻译再复制进 WhatsApp。
+- **手机语音**：`/m` 现在就是一整个大按钮的听译页（没有文字框、没有菜单）——播放客户语音时点一下录、再点一下出结果，或选语音文件；返回转写原文 + 中文译文（走 `/api/transcribe`）。线上网关已启用免费本地引擎（`asr: ["local"]`），开箱可用。
+- **安卓语音半自动**：把语音条另存到 `Download/WTVoice`，免费的 MacroDroid 定时宏自动上传 `POST /api/transcribe/upload` 并弹中文译文通知。见 [mobile/ANDROID.md](mobile/ANDROID.md)。
+- **写消息**：`/m` 不做文字翻译；电脑端用「译→发」，手机端在自动化/快捷指令里把 `/api/t` 的 `to=zh` 改成 `to=en/es/ru/ar/pt`，复制纯文本结果粘到 WhatsApp。
 
-文字自动化用一行式端点 `GET /api/t?text=...&to=zh`；语音用 `POST /api/transcribe`。
+文字自动化用一行式端点 `GET /api/t?text=...&to=zh`；语音用 `POST /api/transcribe` 或 `POST /api/transcribe/upload`。
 
 ### 语音条转写（可选）
 
@@ -112,6 +113,7 @@ ASR_MODEL=large-v3-turbo
 - `POST /api/detect` — `{text}` → `{code, name}`
 - `GET /api/t?text=...&to=zh&source?` — 一行式翻译，返回**纯文本**译文（供手机自动化/快捷指令调用）
 - `POST /api/transcribe` — 语音转写+翻译：`{audio(base64), mime?, filename?, source?, target?, translate?}` → `{ok, engine, text, translated, source, target, demo}`；没配转写服务时返回 `ok=false`，绝不假装听懂
+- `POST /api/transcribe/upload` — multipart 字段 `file`（或直接传原始音频 body）；query 可带 `source?`、`target?`、`translate?`、`plain=1` → `{ok, text, translated, result_text, source, target, engine}`；给 MacroDroid/Tasker 用，`result_text` 是通知可直接显示的纯文本
 - `GET /api/languages` — 全部支持语种
 - `GET /api/region-lang/{region}` — 按国家码离线猜语种
 - `GET /api/phrases` — 内置外贸话术库

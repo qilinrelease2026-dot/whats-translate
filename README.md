@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-An open-source multilingual translation gateway for cross-border trade — with a Chrome extension for WhatsApp Web and a mobile companion page.
+An open-source multilingual translation gateway for cross-border trade — with a Chrome extension for WhatsApp Web and a one-tap voice translation page for phones.
 
 > 📖 **[Full usage guide & how to monetize (desktop / mobile / Android / iOS / voice / revenue)](GUIDE.html)** — single page, EN/中文 toggle, mobile-friendly.
 
@@ -19,9 +19,9 @@ It follows the approach used by mature open-source projects in this space (Chrom
 
 ```
             your browser                 your phone
-        (WhatsApp Web)                  (browser/PWA)
+        (WhatsApp Web)             (one-tap voice page /m)
                │                              │
-     Chrome extension                  mobile H5 page
+     Chrome extension              notification automation
                │                              │
                └──────── HTTP ────────────────┘
                               │
@@ -48,7 +48,7 @@ It follows the approach used by mature open-source projects in this space (Chrom
 | `extension/` | Manifest V3 Chrome/Edge extension for WhatsApp Web: incoming messages get an inline translation, voice notes get an inline transcript + translation, and a "译→发" button translates your draft (you still press send) |
 | `extension/demo.html` | Local demo page that simulates WhatsApp Web to preview text and voice translation without logging in |
 | `userscript/` | Tampermonkey userscript — the same features on Firefox / Safari / Opera / Chrome / Edge ([guide](userscript/README.md)) |
-| `mobile/` | Phone support: PWA phrase page (`/m`), plus real setup guides for Android auto-translate via notifications ([ANDROID.md](mobile/ANDROID.md)) and iOS Shortcuts ([IOS.md](mobile/IOS.md)) |
+| `mobile/` | Phone support: a deliberately minimal one-button voice-translation page (`/m`), plus real setup guides for Android notification translation + semi-auto voice ([ANDROID.md](mobile/ANDROID.md)) and iOS Shortcuts ([IOS.md](mobile/IOS.md)) |
 | `desktop/` | Every desktop setup covered: standalone window, Windows official-app injection, and OS guides ([desktop/README.md](desktop/README.md)) |
 
 ## Quick start
@@ -60,7 +60,7 @@ cp ../.env.example .env      # fill ZHIPUAI_API_KEY, optionally LIBRETRANSLATE_U
 python app.py                # http://127.0.0.1:8765
 ```
 
-Open `/docs` for the interactive API reference, `/m` for the mobile page.
+Open `/docs` for the interactive API reference. `/m` is the voice-only "listen & translate" page (tap once to record, tap again to get Chinese).
 
 **Chrome extension:** open `chrome://extensions` → Developer mode → "Load unpacked" → select the `extension/` folder → set the gateway address in the popup.
 
@@ -68,9 +68,10 @@ Open `/docs` for the interactive API reference, `/m` for the mobile page.
 
 - **Android (auto):** a free MacroDroid macro watches WhatsApp notifications, calls the gateway, and pops the translation as a notification — no opening the app, no copy-paste. Full steps: [mobile/ANDROID.md](mobile/ANDROID.md).
 - **iOS:** on iOS 27+, a "notification received" automation pops a translated notification automatically; on older iOS a Shortcut translates copied/shared text. Fully automatic is limited by iOS — see [mobile/IOS.md](mobile/IOS.md).
-- **Voice on phone:** the `/m` PWA page has a voice section — record the customer's voice note (or pick an audio file) and it returns the transcript + Chinese translation via `/api/transcribe`. The hosted gateway has the free local engine enabled (`asr: ["local"]`), so it works out of the box.
+- **Voice on phone:** the `/m` PWA page is one big button — record while the customer's voice note plays (or pick an audio file) and it returns the transcript + Chinese translation via `/api/transcribe`. The hosted gateway has the free local engine enabled (`asr: ["local"]`), so it works out of the box.
+- **Android semi-auto voice:** save/forward a voice note into `Download/WTVoice`; a free MacroDroid timer macro uploads it to `POST /api/transcribe/upload` and pops a Chinese notification. See [mobile/ANDROID.md](mobile/ANDROID.md).
 
-Text automation uses the one-line `GET /api/t?text=...&to=zh` endpoint. Voice uses `POST /api/transcribe`.
+Text automation uses the one-line `GET /api/t?text=...&to=zh` endpoint (change `to` to write in the customer's language). Voice uses `POST /api/transcribe` or `POST /api/transcribe/upload`.
 
 ### Voice note transcription (optional)
 
@@ -112,6 +113,7 @@ Audio is fetched from the already-decrypted `blob:` URL that WhatsApp Web hands 
 - `POST /api/detect` — `{text}` → `{code, name}`
 - `GET /api/t?text=...&to=zh&source?` — one-line translate returning **plain text** (for phone automation / Shortcuts)
 - `POST /api/transcribe` — voice note → transcript + translation. `{audio (base64), mime?, filename?, source?, target?, translate?}` → `{ok, engine, text, translated, source, target, demo}`. With no transcription service configured it returns `ok=false` and never fakes understanding.
+- `POST /api/transcribe/upload` — multipart file upload (`file`) or raw audio body; query `source?`, `target?`, `translate?`, `plain=1` → `{ok, text, translated, result_text, source, target, engine}`. Built for MacroDroid/Tasker; `result_text` is the plain notification text.
 - `GET /api/languages` — all supported languages
 - `GET /api/region-lang/{region}` — guess language from a country code (offline lookup)
 - `GET /api/phrases` — built-in trade phrase library
