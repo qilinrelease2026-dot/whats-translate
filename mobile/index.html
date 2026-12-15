@@ -53,8 +53,7 @@
     <label>输入中文</label>
     <textarea id="src" placeholder="输入要发给客户的话…"></textarea>
     <button class="btn" id="do">翻译</button>
-    <div class="out" id="out">译文会显示在这里</div>
-    <button class="btn sec" id="copy">复制译文，去 WhatsApp 发送</button>
+    <div class="out" id="out">译文会显示在这里（翻完自动复制）</div>
   </div>
 
   <div class="card">
@@ -69,7 +68,6 @@
     </div>
     <div class="origin" id="vorig" style="display:none"></div>
     <div class="out" id="vout" style="display:none"></div>
-    <button class="btn sec" id="vcopy" style="display:none">复制译文</button>
   </div>
 
   <div class="card">
@@ -79,11 +77,10 @@
   </div>
 
   <div class="card steps">
-    <b>手机端怎么用</b><br>
-    1. 看客户消息：WhatsApp 自带翻译（长按消息→翻译；安卓可在聊天里开自动翻译）。<br>
-    2. 发自己的话：在这里输入中文→翻译→复制→粘贴到 WhatsApp 发送。<br>
-    3. 想把本页放手机桌面：浏览器菜单→"添加到主屏幕"，当 App 用。<br>
-    <span class="note">说明：本工具只辅助翻译，不登录 WhatsApp、不自动发消息。自动回复请用电脑插件或官方 Business API。</span>
+    <b>三步就够了</b><br>
+    <b>看客户语音</b>：点上面录音 → 出中文（不用复制，看一眼就行）。<br>
+    <b>回客户</b>：输入中文 → 点翻译 → 自动复制，去 WhatsApp 粘贴发送。<br>
+    <span class="note">文字消息在安卓/苹果会自动弹译文通知，不用打开本页（见安装说明）。</span>
   </div>
 </div>
 
@@ -124,15 +121,10 @@ $("do").addEventListener("click",async()=>{
     const r=await fetch(GW+"/api/translate",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({text,source:"zh",target})});
     const d=await r.json();
-    $("out").textContent=(d.ok&&d.text)?d.text:(text+"（翻译服务不可用，请检查网关）");
+    const t=(d.ok&&d.text)?d.text:"";
+    $("out").textContent=t||(text+"（翻译服务不可用，请检查网关）");
+    if(t){ try{await navigator.clipboard.writeText(t);toast("✓ 已复制，去 WhatsApp 粘贴");}catch(e){} }
   }catch(e){$("out").textContent="翻译服务不可用，请检查网关地址";}
-});
-
-$("copy").addEventListener("click",async()=>{
-  const t=$("out").textContent.trim();
-  if(!t||t==="译文会显示在这里"||t==="翻译中…"){toast("先翻译");return;}
-  try{await navigator.clipboard.writeText(t);toast("✓ 已复制");}
-  catch(e){toast("长按下方译文手动复制");}
 });
 
 async function loadPhrases(){
@@ -155,7 +147,7 @@ function blobToB64(blob){
 
 async function doTranscribe(blob, filename, mime){
   $("vstatus").textContent="转写中…（首次可能要下载模型，稍等）";
-  $("vorig").style.display="none"; $("vout").style.display="none"; $("vcopy").style.display="none";
+  $("vorig").style.display="none"; $("vout").style.display="none";
   try{
     const b64=await blobToB64(blob);
     const r=await fetch(GW+"/api/transcribe",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -170,7 +162,7 @@ async function doTranscribe(blob, filename, mime){
     $("vorig").textContent="原文："+d.text;
     $("vout").style.display="block";
     $("vout").textContent=d.translated||"（未生成译文）";
-    $("vcopy").style.display="block";
+    if(d.translated){ try{await navigator.clipboard.writeText(d.translated);toast("✓ 译文已复制，可直接粘贴");}catch(e){} }
   }catch(e){ $("vstatus").textContent="转写服务不可用，请检查网关地址"; }
 }
 
@@ -199,11 +191,6 @@ $("rec").addEventListener("click",async()=>{
 $("vfile").addEventListener("change",e=>{
   const f=e.target.files[0]; if(!f)return;
   doTranscribe(f,f.name,f.type||"audio/mpeg");
-});
-
-$("vcopy").addEventListener("click",async()=>{
-  try{await navigator.clipboard.writeText($("vout").textContent.trim());toast("✓ 译文已复制");}
-  catch(e){toast("长按译文手动复制");}
 });
 
 init(); loadPhrases();
