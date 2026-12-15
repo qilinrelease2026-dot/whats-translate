@@ -65,10 +65,22 @@ python app.py                # http://127.0.0.1:8765
 
 ### 语音条转写（可选）
 
-语音条会在气泡下方显示"转写原文 + 译文"。网关走 **OpenAI 兼容**转写接口，不锁死任何一家，可配多个、按顺序自动降级：
+语音条会在气泡下方显示"转写原文 + 译文"。有两种转写方式，任选其一，都免费：
+
+**方案零 — 本地免费（推荐先用这个）**：不要 key、不花钱、数据不出本机。装一次后启用：
 
 ```bash
-# 方案一 — Groq（免费层约 8 小时音频/天，延迟最低）— 推荐
+pip install faster-whisper av
+# .env 中：
+ASR_LOCAL=1
+# ASR_LOCAL_MODEL=tiny   # tiny/base/small/medium：越大越准、越慢
+```
+模型（`tiny` 约 75MB）首次自动下载，CPU 即可运行。
+
+**或用 OpenAI 兼容云端接口**：不锁死任何一家，可配多个、按顺序自动降级；本地免费引擎排在云端之后、演示引擎之前兜底：
+
+```bash
+# 方案一 — Groq（免费层约 8 小时音频/天，延迟最低）
 GROQ_API_KEY=your_key
 # 方案二 — OpenAI
 OPENAI_API_KEY=your_key

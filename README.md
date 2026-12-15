@@ -66,10 +66,22 @@ Open `/docs` for the interactive API reference, `/m` for the mobile page.
 
 ### Voice note transcription (optional)
 
-Voice notes are shown as an inline transcript + translation under the bubble. The gateway uses an **OpenAI-compatible** transcription endpoint, so you can use any provider — no vendor lock-in. Configure one (or more) in `.env`; they are tried in order and automatically fall back on failure:
+Voice notes are shown as an inline transcript + translation under the bubble. Two ways to transcribe — pick either, both free:
+
+**Option 0 — local, completely free (recommended to start).** No API key, no cost, data never leaves your machine. Install once, then enable:
 
 ```bash
-# Option 1 — Groq (free tier: ~8h audio/day, lowest latency) — recommended
+pip install faster-whisper av
+# in .env:
+ASR_LOCAL=1
+# ASR_LOCAL_MODEL=tiny   # tiny/base/small/medium: bigger = more accurate but slower
+```
+The model (~75MB for `tiny`) downloads automatically on first run and runs on CPU.
+
+**Or use an OpenAI-compatible cloud endpoint.** Configure one (or more) in `.env`; they are tried in order and fall back on failure. Local free engine is tried after cloud engines, before the demo engine:
+
+```bash
+# Option 1 — Groq (free tier: ~8h audio/day, lowest latency)
 GROQ_API_KEY=your_key
 # Option 2 — OpenAI
 OPENAI_API_KEY=your_key

@@ -110,6 +110,67 @@ class DemoEngine(BaseASREngine):
         return ASRResult(text, self.name, True, "")
 
 
+class LocalWhisperEngine(BaseASREngine):
+    """本地免费转写：faster-whisper，无需任何付费 key。
+
+    ASR_LOCAL=1 启用；模型默认 tiny（约 75MB，首次自动下载），
+    也可设 ASR_LOCAL_MODEL=base/small/medium 换取更高精度。
+    自己用 av 解码成 16k 单声道数组，绕开 faster-whisper 与新版 av 的兼容问题。
+    """
+
+    name = "local"
+
+    def __init__(self):
+        self.enabled = os.getenv("ASR_LOCAL", "") == "1"
+        self.model_name = os.getenv("ASR_LOCAL_MODEL", "tiny")
+        self._model = None
+
+    def available(self) -> bool:
+        return self.enabled
+
+    def _load(self):
+        if self._model is None:
+            from faster_whisper import WhisperModel
+            self._model = WhisperModel(self.model_name, device="cpu",
+                                       compute_type="int8")
+        return self._model
+
+    @staticmethod
+    def _decode(audio: bytes):
+        import av
+        import numpy as np
+        import io
+        container = av.open(io.BytesIO(audio))
+        resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
+        chunks = []
+        for frame in container.decode(audio=0):
+            for r in resampler.resample(frame):
+                chunks.append(r.to_ndarray().reshape(-1))
+        if not chunks:
+            return None
+        return np.concatenate(chunks).astype(np.float32) / 32768.0
+
+    def transcribe(self, audio: bytes, filename: str = "voice.ogg",
+                   mime: str = "audio/ogg", lang: str = "") -> ASRResult:
+        if not self.enabled:
+            return ASRResult("", self.name, False, "not configured")
+        try:
+            samples = self._decode(audio)
+            if samples is None:
+                return ASRResult("", self.name, False, "no audio stream")
+            segments, _info = self._load().transcribe(
+                samples, beam_size=5, language=lang or None)
+            text = "".join(s.text for s in segments).strip()
+            if not text:
+                return ASRResult("", self.name, False, "empty transcript")
+            return ASRResult(text, self.name, True, "")
+        except ImportError:
+            return ASRResult("", self.name, False,
+                             "faster-whisper not installed")
+        except Exception as exc:
+            return ASRResult("", self.name, False, type(exc).__name__)
+
+
 class ASRRouter:
     def __init__(self):
         self.groq = OpenAICompatEngine(
@@ -120,17 +181,22 @@ class ASRRouter:
             "https://api.openai.com/v1", "gpt-4o-mini-transcribe")
         self.selfhost = OpenAICompatEngine(
             "selfhost", "ASR_BASE_URL", "ASR_KEY", "ASR_MODEL", "", "")
+        self.local = LocalWhisperEngine()  # 免费本地，ASR_LOCAL=1 启用
         self.demo = DemoEngine()
         self.mode = os.getenv("ASR_MODE", "api_first")
 
     def engines(self):
         real = [self.groq, self.openai, self.selfhost]
         order = real if self.mode == "api_first" else [self.selfhost, self.groq, self.openai]
-        return order + [self.demo]  # demo 永远垫底，且需显式 ASR_DEMO=1
+        # 免费本地引擎放在付费云端之后、demo 之前；未配 key 时它兜底
+        return order + [self.local, self.demo]
 
     def configured(self):
         """返回已配置的真实引擎名（不含 demo），供 /api/health 展示。"""
-        return [e.name for e in (self.groq, self.openai, self.selfhost) if e.available()]
+        names = [e.name for e in (self.groq, self.openai, self.selfhost) if e.available()]
+        if self.local.available():
+            names.append("local")
+        return names
 
     def transcribe(self, audio: bytes, filename: str = "voice.ogg",
                    mime: str = "audio/ogg", lang: str = "") -> ASRResult:
