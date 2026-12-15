@@ -42,8 +42,9 @@ It follows the approach used by mature open-source projects in this space (Chrom
 
 | Path | What it does |
 |---|---|
-| `backend/` | FastAPI translation gateway, pluggable engines, language table, phrase library |
-| `extension/` | Manifest V3 Chrome/Edge extension for WhatsApp Web: incoming messages get an inline translation; a "译→发" button translates your draft (you still press send) |
+| `backend/` | FastAPI translation gateway, pluggable engines, language table, phrase library, and voice transcription router |
+| `extension/` | Manifest V3 Chrome/Edge extension for WhatsApp Web: incoming messages get an inline translation, voice notes get an inline transcript + translation, and a "译→发" button translates your draft (you still press send) |
+| `extension/demo.html` | Local demo page that simulates WhatsApp Web to preview text and voice translation without logging in |
 | `userscript/` | Tampermonkey userscript — the same features on Firefox / Safari / Opera / Chrome / Edge ([guide](userscript/README.md)) |
 | `mobile/` | Phone page: translate a phrase and copy it into WhatsApp; designed as a PWA ("Add to Home Screen") |
 | `desktop/` | Every desktop setup covered: standalone window, Windows official-app injection, and OS guides ([desktop/README.md](desktop/README.md)) |
@@ -63,10 +64,33 @@ Open `/docs` for the interactive API reference, `/m` for the mobile page.
 
 **Phone:** open `http://<your-server>:8765/m`, add to home screen. On the phone, use WhatsApp's built-in translation to *read* messages (Android can auto-translate a whole chat), and use this page to translate what you *write*.
 
+### Voice note transcription (optional)
+
+Voice notes are shown as an inline transcript + translation under the bubble. The gateway uses an **OpenAI-compatible** transcription endpoint, so you can use any provider — no vendor lock-in. Configure one (or more) in `.env`; they are tried in order and automatically fall back on failure:
+
+```bash
+# Option 1 — Groq (free tier: ~8h audio/day, lowest latency) — recommended
+GROQ_API_KEY=your_key
+# Option 2 — OpenAI
+OPENAI_API_KEY=your_key
+# Option 3 — self-hosted faster-whisper / any OpenAI-compatible server
+ASR_BASE_URL=http://127.0.0.1:8000/v1
+ASR_KEY=your_key
+ASR_MODEL=large-v3-turbo
+
+# ASR_MODE=api_first           # groq -> openai -> selfhost (default)
+# ASR_MODE=privacy_first       # selfhost first, for data-sensitive use
+```
+
+Audio is fetched from the already-decrypted `blob:` URL that WhatsApp Web hands to the browser — the extension never touches end-to-end encryption, never calls unofficial APIs. With **no** transcription service configured, a voice note shows "please send text or hand off to a human" instead of a fake transcript. Quality check matters: Whisper's built-in `translate` only outputs English (and `turbo` doesn't translate), so this project always does **ASR → source text → the same translation engine**, never Whisper translate.
+
+**Local demo (no login, no API key needed):** start the gateway with `ASR_DEMO=1`, open `/extension/demo.html`, and click a voice-note play button. The demo transcription is explicitly labelled "demo" and is never mixed with real recognition.
+
 ## API
 
 - `POST /api/translate` — `{text, source?, target}` → `{text, engine, ok, source, target}`
 - `POST /api/detect` — `{text}` → `{code, name}`
+- `POST /api/transcribe` — voice note → transcript + translation. `{audio (base64), mime?, filename?, source?, target?, translate?}` → `{ok, engine, text, translated, source, target, demo}`. With no transcription service configured it returns `ok=false` and never fakes understanding.
 - `GET /api/languages` — all supported languages
 - `GET /api/region-lang/{region}` — guess language from a country code (offline lookup)
 - `GET /api/phrases` — built-in trade phrase library
@@ -75,8 +99,10 @@ Open `/docs` for the interactive API reference, `/m` for the mobile page.
 ## Compliance
 
 - No login to any messaging platform, no unofficial API, no automated sending.
-- The extension only *displays* translations and inserts text into the input box — a human reviews and sends.
-- Translation text is sent only to the engines **you** configure. Self-host LibreTranslate if you need data to stay on your own machine.
+- The extension only *displays* translations/transcripts and inserts text into the input box — a human reviews and sends.
+- Voice notes are read from the browser's already-decrypted blob URL; no decryption bypass, no unofficial client.
+- Translation and transcription text is sent only to the engines **you** configure. Self-host LibreTranslate / faster-whisper if you need data to stay on your own machine.
+- Machine output is always labelled (AI translation / AI transcript); the demo mode is labelled "demo". Never impersonates a human.
 - No features to bypass platform risk controls, mass-message, or impersonate people.
 
 ## License & author

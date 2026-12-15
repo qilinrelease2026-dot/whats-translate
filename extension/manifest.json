@@ -11,12 +11,20 @@
     "https://*/*"
   ],
   "background": { "service_worker": "background.js" },
-  "content_scripts": [{
-    "matches": ["https://web.whatsapp.com/*"],
-    "js": ["content.js"],
-    "css": ["style.css"],
-    "run_at": "document_idle"
-  }],
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["inject.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["content.js"],
+      "css": ["style.css"],
+      "run_at": "document_idle"
+    }
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "WhatsTranslate 设置"

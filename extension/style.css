@@ -42,3 +42,46 @@ body.dark .wt-translation {
   user-select: none;
 }
 .wt-compose-btn:hover { background: #00796b; }
+
+/* 语音条转写结果：原文 + 译文，明示 AI 转写，不冒充人工 */
+.wt-voice-translation {
+  display: block;
+  margin: 3px 8px 7px;
+  padding: 6px 9px;
+  font-size: 0.85em;
+  line-height: 1.5;
+  background: rgba(0, 150, 136, 0.09);
+  border-left: 2px solid #009688;
+  border-radius: 5px;
+  color: #075e54;
+  word-break: break-word;
+}
+.wt-voice-tag {
+  display: block;
+  font-size: 0.92em;
+  opacity: 0.75;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.wt-voice-original {
+  opacity: 0.8;
+  font-style: italic;
+  margin-bottom: 2px;
+}
+.wt-voice-text { font-weight: 500; }
+.wt-voice-warn { color: #b26a00; }
+.wt-voice-pending {
+  display: block;
+  margin: 3px 8px 7px;
+  padding: 5px 9px;
+  font-size: 0.85em;
+  color: #6b7b78;
+  font-style: italic;
+}
+[data-theme="dark"] .wt-voice-translation,
+body.dark .wt-voice-translation {
+  background: rgba(0, 150, 136, 0.16);
+  color: #b2dfdb;
+}
+[data-theme="dark"] .wt-voice-pending,
+body.dark .wt-voice-pending { color: #9aa5a2; }

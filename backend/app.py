@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from engines import TranslationRouter
+from asr import ASRRouter, decode_audio
 from languages import LANGUAGES, BY_CODE, lang_name, guess_lang_by_region
 import phrases
 
@@ -35,6 +36,7 @@ app.add_middleware(
 )
 
 router = TranslationRouter()
+asr_router = ASRRouter()
 
 
 class TranslateIn(BaseModel):
@@ -49,11 +51,22 @@ class PhraseIn(BaseModel):
     target: str = "en"
 
 
+class TranscribeIn(BaseModel):
+    audio: str              # base64 编码的音频（插件 fetch blob 后转 base64）
+    mime: str = "audio/ogg"
+    filename: str = "voice.ogg"
+    source: str = ""        # 已知源语言可传，留空则自动检测
+    target: str = "zh"      # 译文目标语言
+    translate: bool = True  # 是否顺带把转写原文译成 target
+
+
 @app.get("/api/health")
 def health():
     return {"ok": True, "mode": router.mode,
             "glm": bool(router.primary.api_key),
-            "libre": bool(router.fallback.base)}
+            "libre": bool(router.fallback.base),
+            "asr": asr_router.configured(),
+            "asr_demo": asr_router.demo.enabled}
 
 
 @app.get("/api/languages")
@@ -84,6 +97,42 @@ def translate(body: TranslateIn):
 def detect(body: TranslateIn):
     code = router.detect(body.text or "")
     return {"code": code, "name": lang_name(code)}
+
+
+@app.post("/api/transcribe")
+def transcribe(body: TranscribeIn):
+    """语音 -> 转写原文 -> (可选)译成目标语言。
+
+    合规：没有配置任何转写服务时 ok=False，原文返回空，绝不让界面显示假译文。
+    演示模式（ASR_DEMO=1）会用 engine="demo" 标注，避免与真实识别混淆。
+    """
+    audio = decode_audio(body.audio)
+    if not audio:
+        return {"ok": False, "error": "invalid audio", "engine": "noop",
+                "text": "", "translated": "", "source": "", "target": body.target}
+
+    result = asr_router.transcribe(audio, body.filename, body.mime, body.source)
+    if not result.ok or not result.text:
+        # 没有可用转写通道 -> 明确失败，引导改发文字/转人工，不假装听懂
+        return {"ok": False, "error": result.error or "transcribe failed",
+                "engine": result.engine, "text": "", "translated": "",
+                "source": "", "target": body.target,
+                "hint": "语音转写暂不可用，请改用文字或转人工"}
+
+    original = result.text
+    source = body.source or router.detect(original)
+    if source not in BY_CODE:
+        source = ""
+
+    translated, translate_engine, translate_ok = "", "noop", False
+    if body.translate and source != body.target and body.target in BY_CODE:
+        tr = router.translate(original, source, body.target)
+        translated, translate_engine, translate_ok = tr.text, tr.engine, tr.ok
+
+    return {"ok": True, "engine": result.engine, "text": original,
+            "translated": translated, "translate_engine": translate_engine,
+            "translate_ok": translate_ok, "source": source, "target": body.target,
+            "demo": result.engine == "demo"}
 
 
 @app.get("/api/region-lang/{region}")

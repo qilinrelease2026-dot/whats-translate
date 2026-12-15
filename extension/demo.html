@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WhatsTranslate · 实时翻译演示（仿真 WhatsApp 界面）</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:#e5ddd5;height:100vh;display:flex;align-items:center;justify-content:center;color:#111}
+  .phone{width:420px;height:600px;background:#efeae2;box-shadow:0 12px 40px rgba(0,0,0,.25);display:flex;flex-direction:column;position:relative;overflow:hidden}
+  .hdr{height:56px;background:#075e54;color:#fff;display:flex;align-items:center;gap:12px;padding:0 16px;flex-shrink:0}
+  .hdr .av{width:38px;height:38px;border-radius:50%;background:#b8dcc4;display:flex;align-items:center;justify-content:center;color:#075e54;font-weight:700}
+  .hdr .nm{font-size:15px;font-weight:600;line-height:1.2}
+  .hdr .st{font-size:11px;opacity:.8}
+  .hdr .flag{margin-left:auto;font-size:11px;background:rgba(255,255,255,.18);padding:4px 9px;border-radius:12px}
+  #app{flex:1;overflow-y:auto;padding:14px 12px;background-image:radial-gradient(#d9d0c7 1px,transparent 1px);background-size:22px 22px}
+  .msg-row{display:flex;margin-bottom:8px}
+  .msg-row.in{justify-content:flex-start}
+  .msg-row.out{justify-content:flex-end}
+  .message-in,.message-out{max-width:80%;background:#fff;border-radius:8px;padding:7px 9px 6px;box-shadow:0 1px 1px rgba(0,0,0,.12);position:relative}
+  .message-out{background:#dcf8c6}
+  .selectable-text{font-size:13.5px;line-height:1.4;word-break:break-word;white-space:pre-wrap}
+  .meta{font-size:10px;color:#8a8a8a;text-align:right;margin-top:2px}
+  .voice-btn{display:flex;align-items:center;gap:10px;min-width:190px;cursor:pointer;user-select:none}
+  .voice-play{width:26px;height:26px;border-radius:50%;background:#009688;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+  .voice-wave{flex:1;height:18px;display:flex;align-items:center;gap:2px}
+  .voice-wave i{display:block;width:2px;background:#009688;border-radius:2px;opacity:.7}
+  .voice-dur{font-size:11px;color:#888}
+  .compose{display:flex;align-items:flex-end;gap:6px;padding:8px;background:#f0f0f0;flex-shrink:0}
+  .compose-box{display:flex;align-items:flex-end;flex:1;background:#fff;border-radius:20px;padding:6px 12px;min-height:38px}
+  .compose-box [contenteditable]{flex:1;outline:none;font-size:13.5px;line-height:1.4;max-height:80px;overflow-y:auto;word-break:break-word}
+  .send{width:38px;height:38px;border-radius:50%;background:#075e54;color:#fff;border:none;font-size:17px;cursor:pointer;flex-shrink:0}
+  .demo-tip{position:absolute;top:58px;left:0;right:0;background:#fff8e1;color:#7a5b00;font-size:11px;padding:6px 12px;text-align:center;z-index:5;border-bottom:1px solid #f0e2b6}
+</style>
+<link rel="stylesheet" href="/extension/style.css">
+<script>
+  // 插件默认配置：网关指向带演示模式的 8704 服务
+  window.chrome = {
+    storage: { sync: { get: function(defaults, cb){ cb({ gateway:"http://127.0.0.1:8704", myLang:"zh", autoIncoming:true, showOriginal:true, keywordTrigger:false }); } } },
+    runtime: { onMessage: { addListener: function(){} } }
+  };
+</script>
+<!-- 主世界拦截脚本：patch audio.src，捕获语音 blob URL -->
+<script src="/extension/inject.js"></script>
+</head>
+<body>
+<div class="phone">
+  <div class="hdr">
+    <div class="av">M</div>
+    <div><div class="nm">María García</div><div class="st">客户 · 墨西哥</div></div>
+    <div class="flag">西语 → 中文</div>
+  </div>
+  <div class="demo-tip">文字实时翻译 + 语音条转写 · 加载的是真实插件代码 · 转写为演示模式（明确标注）</div>
+  <div id="app"></div>
+  <div class="compose">
+    <div class="compose-box" data-testid="conversation-compose-box">
+      <div contenteditable="true" data-testid="conversation-compose-box-input" data-placeholder="输入消息"></div>
+    </div>
+    <button class="send" title="发送">➤</button>
+  </div>
+</div>
+
+<script src="/extension/content.js"></script>
+<script>
+  var app = document.getElementById('app');
+  function addMsg(text, dir){
+    var row = document.createElement('div');
+    row.className = 'msg-row ' + (dir === 'out' ? 'out' : 'in');
+    var msg = document.createElement('div');
+    msg.className = dir === 'out' ? 'message-out' : 'message-in';
+    msg.setAttribute('data-id', 'm' + Date.now() + Math.random());
+    var t = document.createElement('div');
+    t.className = 'selectable-text';
+    t.textContent = text;
+    var meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = dir === 'out' ? '10:32 ✓✓' : '10:31';
+    msg.appendChild(t); msg.appendChild(meta);
+    row.appendChild(msg);
+    app.appendChild(row);
+    app.scrollTop = app.scrollHeight;
+  }
+
+  // 模拟语音条：点击"播放"时把语音文本封装成 blob 赋给 audio.src，
+  // 触发真实 inject.js 拦截 -> content.js 转写显示链路。
+  function addVoice(text, dir, dur){
+    var row = document.createElement('div');
+    row.className = 'msg-row ' + (dir === 'out' ? 'out' : 'in');
+    var msg = document.createElement('div');
+    msg.className = dir === 'out' ? 'message-out' : 'message-in';
+    msg.setAttribute('data-id', 'v' + Date.now() + Math.random());
+
+    var btn = document.createElement('div');
+    btn.className = 'voice-btn';
+    var play = document.createElement('span');
+    play.className = 'voice-play';
+    play.textContent = '▶';
+    var wave = document.createElement('span');
+    wave.className = 'voice-wave';
+    for (var i=0;i<26;i++){ var bar=document.createElement('i'); bar.style.height=(5+Math.round(Math.abs(Math.sin(i*1.7))*13))+'px'; wave.appendChild(bar); }
+    var d = document.createElement('span');
+    d.className = 'voice-dur';
+    d.textContent = dur || '0:08';
+    btn.appendChild(play); btn.appendChild(wave); btn.appendChild(d);
+
+    var audio = document.createElement('audio');
+    audio.style.display = 'none';
+    audio.preload = 'auto';
+
+    var meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = '10:34 ✓✓';
+
+    msg.appendChild(btn); msg.appendChild(audio); msg.appendChild(meta);
+    row.appendChild(msg);
+    app.appendChild(row);
+    app.scrollTop = app.scrollHeight;
+
+    btn.addEventListener('click', function(){
+      if (audio.dataset.wtPlaying === '1') return;
+      audio.dataset.wtPlaying = '1';
+      play.textContent = '…';
+      // 用真实 Blob URL 承载"语音内容"（演示模式网关会把它当转写原文）
+      var blob = new Blob([text], {type:'audio/ogg'});
+      var url = URL.createObjectURL(blob);
+      // 赋给 src 触发 inject.js 的拦截（它在 document_start 已 patch HTMLMediaElement.prototype.src）
+      audio.src = url;
+      setTimeout(function(){ URL.revokeObjectURL(url); play.textContent = '▶'; }, 1500);
+    });
+  }
+
+  window.addEventListener('load', function(){
+    addMsg('Hola, ¿están ahí?', 'in');
+    setTimeout(function(){ addMsg('Hola sí, ¿en qué puedo ayudarle?', 'out'); }, 700);
+    // 语音条：客户发来西语语音，点一下就看到转写+译文
+    setTimeout(function(){ addVoice('¿Cuál es el precio mínimo por 500 unidades?', 'in', '0:06'); }, 1500);
+    setTimeout(function(){ addMsg('¿Pueden enviar a México y cuánto tarda?', 'in'); }, 2800);
+    setTimeout(function(){ addVoice('Necesito la entrega antes del viernes, ¿es posible?', 'in', '0:09'); }, 4000);
+    setTimeout(function(){
+      var inp = document.querySelector('[data-testid="conversation-compose-box-input"]');
+      inp.textContent = '最低起订100件，10天内到墨西哥';
+      inp.dispatchEvent(new Event('input',{bubbles:true}));
+    }, 5500);
+  });
+</script>
+</body>
+</html>

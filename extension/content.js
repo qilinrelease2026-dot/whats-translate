@@ -17,7 +17,9 @@
     translated: new WeakSet(),   // 已处理过的气泡，避免重复翻译
     inFlight: new Set(),         // 正在翻译的 text，去重
     lastTargetLang: "en",        // 最近一条 khách 消息语言（用于输入框翻译方向）
-    cache: new Map()             // 简单文本缓存，省 API 调用
+    cache: new Map(),            // 简单文本缓存，省 API 调用
+    voiceSeen: new WeakSet(),    // 已处理过的 audio 元素
+    voiceUrls: new Set()         // 已处理过的 blob URL，避免重复转写
   };
 
   // WhatsApp Web 消息文本容器（多套选择器，随版本变化兜底）
@@ -197,6 +199,137 @@
         .catch(() => reply && reply({ ok: false, text: sel }));
       return true; // 异步回复
     }
+  });
+
+  // ---------------- 语音条转写（来自 inject.js 主世界拦截的 blob URL）----------------
+
+  // 把 audio 元素往上找到消息气泡容器（挂译文的位置）
+  function bubbleOfAudio(audio) {
+    let n = audio;
+    for (let i = 0; i < 8 && n; i++) {
+      if (n.matches && n.matches("[data-id], .message-in, .message-out")) return n;
+      n = n.parentElement;
+    }
+    return audio.parentElement;
+  }
+
+  // 找到某个 blob URL 对应的 <audio> 元素（src 或 source 子节点）
+  function findAudioByUrl(url) {
+    const list = document.querySelectorAll("audio");
+    for (const a of list) {
+      if (a.src === url || a.currentSrc === url) return a;
+      const s = a.querySelector && a.querySelector("source");
+      if (s && (s.src === url)) return a;
+    }
+    return null;
+  }
+
+  // 在气泡下显示转写结果：原文 + 译文，明确标注 AI 转写（合规：不冒充人工）
+  function showVoiceResult(anchor, original, translated, engine, srcLang, ok) {
+    if (!anchor || anchor.querySelector(":scope > .wt-voice-translation")) return;
+    const box = document.createElement("div");
+    box.className = "wt-voice-translation";
+
+    const tag = document.createElement("div");
+    tag.className = "wt-voice-tag";
+    // 演示模式必须标注，绝不冒充真实识别
+    tag.textContent = engine === "demo"
+      ? "🎤 AI 转写（演示）"
+      : `🎤 AI 转写 · ${CFG.myLang.toUpperCase()} 译`;
+    box.appendChild(tag);
+
+    if (ok) {
+      if (original) {
+        const o = document.createElement("div");
+        o.className = "wt-voice-original";
+        o.textContent = (srcLang ? `[${srcLang}] ` : "") + original;
+        box.appendChild(o);
+      }
+      if (translated && translated !== original) {
+        const t = document.createElement("div");
+        t.className = "wt-voice-text";
+        t.textContent = translated;
+        box.appendChild(t);
+      }
+    } else {
+      const w = document.createElement("div");
+      w.className = "wt-voice-warn";
+      w.textContent = "语音转写暂不可用，请改用文字或转人工";
+      box.appendChild(w);
+    }
+
+    const host = bubbleOfAudio(anchor) || anchor;
+    (host.parentElement || host).appendChild(box);
+  }
+
+  // 把 blob URL 的音频 fetch 成 base64（不解码、不改音频，直接送网关）
+  async function blobToBase64(url) {
+    const resp = await fetch(url);
+    const buf = await resp.arrayBuffer();
+    let binary = "";
+    const bytes = new Uint8Array(buf);
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(binary);
+  }
+
+  // 处理一条语音：fetch -> base64 -> /api/transcribe -> 挂原文+译文
+  async function handleVoice(url) {
+    if (!url || state.voiceUrls.has(url)) return;
+    state.voiceUrls.add(url);
+    const audio = findAudioByUrl(url);
+    const anchor = audio || null;
+    if (audio && state.voiceSeen.has(audio)) return;
+    if (audio) state.voiceSeen.add(audio);
+
+    // 先给个"转写中"占位，让用户知道在处理
+    if (anchor) {
+      const pending = document.createElement("div");
+      pending.className = "wt-voice-pending";
+      pending.textContent = "🎤 AI 转写中…";
+      const host = bubbleOfAudio(anchor) || anchor;
+      (host.parentElement || host).appendChild(pending);
+      pending.dataset.wtPending = "1";
+    }
+    const clearPending = () => {
+      document.querySelectorAll(".wt-voice-pending").forEach((n) => {
+        if (n.dataset.wtPending === "1") n.remove();
+      });
+    };
+
+    try {
+      const b64 = await blobToBase64(url);
+      const res = await callApi("/api/transcribe", {
+        audio: b64,
+        mime: "audio/ogg",
+        filename: "voice.ogg",
+        source: "",
+        target: CFG.myLang,
+        translate: true
+      });
+      clearPending();
+      if (!audio) return; // 找不到气泡就不显示（不打扰）
+      showVoiceResult(audio, res.text || "", res.translated || "",
+                      res.engine || "", res.source || "", !!res.ok);
+      if (res.ok && res.source && res.source !== CFG.myLang) {
+        state.lastTargetLang = res.source; // 记住对方语言，供"译→发"反向翻译
+      }
+    } catch (err) {
+      clearPending();
+      if (audio) showVoiceResult(audio, "", "", "error", "", false);
+      console.debug("[WhatsTranslate] voice transcribe failed:", err.message);
+    }
+  }
+
+  // 监听主世界 inject.js 转来的 blob URL
+  window.addEventListener("message", (ev) => {
+    if (ev.source !== window) return;
+    const data = ev.data;
+    if (!data || data.__wt_voice_url__ !== true || !data.url) return;
+    // blob URL 有时晚于 audio 元素挂载，稍等再找
+    setTimeout(() => handleVoice(data.url), 60);
   });
 
   loadCfg();

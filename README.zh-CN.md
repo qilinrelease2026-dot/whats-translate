@@ -41,8 +41,9 @@
 
 | 目录 | 作用 |
 |---|---|
-| `backend/` | FastAPI 翻译网关、可插拔引擎、语种表、话术库 |
-| `extension/` | Manifest V3 Chrome/Edge 插件：收到的消息下方显示译文；"译→发"按钮翻译草稿（仍由你点发送） |
+| `backend/` | FastAPI 翻译网关、可插拔引擎、语种表、话术库、语音转写路由 |
+| `extension/` | Manifest V3 Chrome/Edge 插件：收到的消息下方显示译文，语音条下方显示转写原文+译文；"译→发"按钮翻译草稿（仍由你点发送） |
+| `extension/demo.html` | 本地演示页：仿真 WhatsApp，无需登录即可预览文字与语音翻译 |
 | `userscript/` | 油猴脚本：同样功能覆盖 Firefox / Safari / Opera / Chrome / Edge（[说明](userscript/README.zh-CN.md)） |
 | `mobile/` | 手机页：翻译话术后复制到 WhatsApp；可作 PWA 加到桌面 |
 | `desktop/` | 桌面全方案：独立窗口、Windows 官方客户端注入、各系统指南（[desktop/README.zh-CN.md](desktop/README.zh-CN.md)） |
@@ -62,10 +63,33 @@ python app.py                # http://127.0.0.1:8765
 
 **手机**：打开 `http://<你的服务器>:8765/m`，添加到主屏幕。手机端**看**消息用 WhatsApp 自带翻译（安卓可在聊天里开自动翻译），**写**消息用本页翻译后复制过去。
 
+### 语音条转写（可选）
+
+语音条会在气泡下方显示"转写原文 + 译文"。网关走 **OpenAI 兼容**转写接口，不锁死任何一家，可配多个、按顺序自动降级：
+
+```bash
+# 方案一 — Groq（免费层约 8 小时音频/天，延迟最低）— 推荐
+GROQ_API_KEY=your_key
+# 方案二 — OpenAI
+OPENAI_API_KEY=your_key
+# 方案三 — 自托管 faster-whisper / 任何 OpenAI 兼容服务
+ASR_BASE_URL=http://127.0.0.1:8000/v1
+ASR_KEY=your_key
+ASR_MODEL=large-v3-turbo
+
+# ASR_MODE=api_first       # groq -> openai -> 自托管（默认）
+# ASR_MODE=privacy_first   # 自托管优先，数据敏感场景
+```
+
+音频取自 WhatsApp Web 已交给浏览器的解密后 `blob:` URL，插件不碰端到端加密、不调非官方接口。**没配任何转写服务**时，语音条显示"请改用文字或转人工"，绝不编造假转写。另外：Whisper 自带的 `translate` 只出英文（`turbo` 还不支持翻译），所以本项目固定走 **转写出原文 → 用同一套翻译引擎译目标语言**。
+
+**本地演示（免登录、免 key）**：用 `ASR_DEMO=1` 启动网关，打开 `/extension/demo.html`，点语音条的播放键即可。演示转写会明确标注"演示"，不与真实识别混淆。
+
 ## 接口
 
 - `POST /api/translate` — `{text, source?, target}` → `{text, engine, ok, source, target}`
 - `POST /api/detect` — `{text}` → `{code, name}`
+- `POST /api/transcribe` — 语音转写+翻译：`{audio(base64), mime?, filename?, source?, target?, translate?}` → `{ok, engine, text, translated, source, target, demo}`；没配转写服务时返回 `ok=false`，绝不假装听懂
 - `GET /api/languages` — 全部支持语种
 - `GET /api/region-lang/{region}` — 按国家码离线猜语种
 - `GET /api/phrases` — 内置外贸话术库
@@ -74,8 +98,10 @@ python app.py                # http://127.0.0.1:8765
 ## 合规
 
 - 不登录任何通讯平台、不用非官方 API、不自动发消息。
-- 插件只做"显示译文 + 填入输入框"，发送由真人确认。
-- 文本只发往**你自己配置的引擎**；要数据不出机器就自托管 LibreTranslate。
+- 插件只做"显示译文/转写 + 填入输入框"，发送由真人确认。
+- 语音取自浏览器已解密的 blob URL，不绕过端到端加密、不用非官方客户端。
+- 文本只发往**你自己配置的引擎**；要数据不出机器就自托管 LibreTranslate / faster-whisper。
+- 机器输出一律标注（AI 译文 / AI 转写），演示模式标注"演示"，绝不冒充人工。
 - 不提供绕过风控、群发、模拟人工的能力。
 
 ## 协议与作者
