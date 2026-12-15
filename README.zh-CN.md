@@ -45,7 +45,7 @@
 | `extension/` | Manifest V3 Chrome/Edge 插件：收到的消息下方显示译文，语音条下方显示转写原文+译文；"译→发"按钮翻译草稿（仍由你点发送） |
 | `extension/demo.html` | 本地演示页：仿真 WhatsApp，无需登录即可预览文字与语音翻译 |
 | `userscript/` | 油猴脚本：同样功能覆盖 Firefox / Safari / Opera / Chrome / Edge（[说明](userscript/README.zh-CN.md)） |
-| `mobile/` | 手机页：翻译话术后复制到 WhatsApp；可作 PWA 加到桌面 |
+| `mobile/` | 手机端：PWA 话术页(`/m`)，加安卓通知自动翻译配置([ANDROID.md](mobile/ANDROID.md))与苹果快捷指令([IOS.md](mobile/IOS.md)) |
 | `desktop/` | 桌面全方案：独立窗口、Windows 官方客户端注入、各系统指南（[desktop/README.zh-CN.md](desktop/README.zh-CN.md)） |
 
 ## 快速开始
@@ -61,7 +61,13 @@ python app.py                # http://127.0.0.1:8765
 
 **Chrome 插件**：`chrome://extensions` → 开发者模式 → 加载已解压的扩展 → 选 `extension/` 目录 → 在弹窗里设网关地址。
 
-**手机**：打开 `http://<你的服务器>:8765/m`，添加到主屏幕。手机端**看**消息用 WhatsApp 自带翻译（安卓可在聊天里开自动翻译），**写**消息用本页翻译后复制过去。
+**手机**：浏览器插件插不进 WhatsApp 原生 App，所以手机端走系统自动化，不再靠复制粘贴：
+
+- **安卓（自动）**：用免费的 MacroDroid 宏监听 WhatsApp 通知，调网关翻译后直接弹译文通知——不用打开 App、不用复制。完整步骤见 [mobile/ANDROID.md](mobile/ANDROID.md)。
+- **苹果（一键）**：用快捷指令翻译复制的文本（或从 WhatsApp 分享过来的消息）。iOS 禁止第三方读取其他 App 通知，任何第三方都做不到全自动，见 [mobile/IOS.md](mobile/IOS.md)。
+- `/m` 的 PWA 页保留，用于**写**消息前先翻译再复制进 WhatsApp。
+
+两端都用一行式端点 `GET /api/t?text=...&to=zh`，返回纯文本译文，方便自动化工具直接取值。
 
 ### 语音条转写（可选）
 
@@ -101,6 +107,7 @@ ASR_MODEL=large-v3-turbo
 
 - `POST /api/translate` — `{text, source?, target}` → `{text, engine, ok, source, target}`
 - `POST /api/detect` — `{text}` → `{code, name}`
+- `GET /api/t?text=...&to=zh&source?` — 一行式翻译，返回**纯文本**译文（供手机自动化/快捷指令调用）
 - `POST /api/transcribe` — 语音转写+翻译：`{audio(base64), mime?, filename?, source?, target?, translate?}` → `{ok, engine, text, translated, source, target, demo}`；没配转写服务时返回 `ok=false`，绝不假装听懂
 - `GET /api/languages` — 全部支持语种
 - `GET /api/region-lang/{region}` — 按国家码离线猜语种

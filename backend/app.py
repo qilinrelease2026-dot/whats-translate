@@ -16,7 +16,7 @@ from typing import Optional
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -97,6 +97,26 @@ def translate(body: TranslateIn):
 def detect(body: TranslateIn):
     code = router.detect(body.text or "")
     return {"code": code, "name": lang_name(code)}
+
+
+@app.get("/api/t")
+def translate_simple(text: str = "", to: str = "zh", source: str = ""):
+    """极简翻译端点：手机自动化/快捷指令一行 URL 调用，纯文本返回译文。
+
+    例：GET /api/t?text=Where+is+my+order&to=zh  ->  "我的订单在哪里"
+    只返回译文纯文本，方便通知朗读、快捷指令、MacroDroid 等直接取值。
+    """
+    text = (text or "").strip()
+    if not text:
+        return PlainTextResponse("", status_code=400)
+    target = to or "zh"
+    if target not in BY_CODE:
+        target = "zh"
+    src = source or router.detect(text)
+    if src not in BY_CODE:
+        src = ""
+    result = router.translate(text, src, target)
+    return PlainTextResponse(result.text)
 
 
 @app.post("/api/transcribe")

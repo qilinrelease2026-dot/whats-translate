@@ -46,7 +46,7 @@ It follows the approach used by mature open-source projects in this space (Chrom
 | `extension/` | Manifest V3 Chrome/Edge extension for WhatsApp Web: incoming messages get an inline translation, voice notes get an inline transcript + translation, and a "译→发" button translates your draft (you still press send) |
 | `extension/demo.html` | Local demo page that simulates WhatsApp Web to preview text and voice translation without logging in |
 | `userscript/` | Tampermonkey userscript — the same features on Firefox / Safari / Opera / Chrome / Edge ([guide](userscript/README.md)) |
-| `mobile/` | Phone page: translate a phrase and copy it into WhatsApp; designed as a PWA ("Add to Home Screen") |
+| `mobile/` | Phone support: PWA phrase page (`/m`), plus real setup guides for Android auto-translate via notifications ([ANDROID.md](mobile/ANDROID.md)) and iOS Shortcuts ([IOS.md](mobile/IOS.md)) |
 | `desktop/` | Every desktop setup covered: standalone window, Windows official-app injection, and OS guides ([desktop/README.md](desktop/README.md)) |
 
 ## Quick start
@@ -62,7 +62,13 @@ Open `/docs` for the interactive API reference, `/m` for the mobile page.
 
 **Chrome extension:** open `chrome://extensions` → Developer mode → "Load unpacked" → select the `extension/` folder → set the gateway address in the popup.
 
-**Phone:** open `http://<your-server>:8765/m`, add to home screen. On the phone, use WhatsApp's built-in translation to *read* messages (Android can auto-translate a whole chat), and use this page to translate what you *write*.
+**Phone:** a browser extension cannot inject into WhatsApp's native app, so phone support uses OS-level automation instead of copy-paste:
+
+- **Android (auto):** a free MacroDroid macro watches WhatsApp notifications, calls the gateway, and pops the translation as a notification — no opening the app, no copy-paste. Full steps: [mobile/ANDROID.md](mobile/ANDROID.md).
+- **iOS (one tap):** a Shortcut translates copied text (or text shared from WhatsApp) via the gateway. iOS forbids reading other apps' notifications, so fully automatic is impossible for any third party — see [mobile/IOS.md](mobile/IOS.md).
+- The `/m` PWA page remains for translating what you *write* before copying it into WhatsApp.
+
+Both use the one-line `GET /api/t?text=...&to=zh` endpoint, which returns plain translated text for automation tools to consume.
 
 ### Voice note transcription (optional)
 
@@ -102,6 +108,7 @@ Audio is fetched from the already-decrypted `blob:` URL that WhatsApp Web hands 
 
 - `POST /api/translate` — `{text, source?, target}` → `{text, engine, ok, source, target}`
 - `POST /api/detect` — `{text}` → `{code, name}`
+- `GET /api/t?text=...&to=zh&source?` — one-line translate returning **plain text** (for phone automation / Shortcuts)
 - `POST /api/transcribe` — voice note → transcript + translation. `{audio (base64), mime?, filename?, source?, target?, translate?}` → `{ok, engine, text, translated, source, target, demo}`. With no transcription service configured it returns `ok=false` and never fakes understanding.
 - `GET /api/languages` — all supported languages
 - `GET /api/region-lang/{region}` — guess language from a country code (offline lookup)
