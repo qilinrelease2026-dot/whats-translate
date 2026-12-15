@@ -4,6 +4,8 @@
 
 An open-source multilingual translation gateway for cross-border trade — with a Chrome extension for WhatsApp Web and a mobile companion page.
 
+> 📖 **[Full usage guide & how to monetize (desktop / mobile / Android / iOS / voice / revenue)](GUIDE.html)** — single page, EN/中文 toggle, mobile-friendly.
+
 > **What it is:** a translation **tool** that helps sellers read and write in the customer's language.
 > **What it is NOT:** a bot, an unofficial WhatsApp client, or anything that logs in, auto-sends messages, impersonates a human, or bypasses platform rules. The human always reviews and presses send.
 

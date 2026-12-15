@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WhatsTranslate · 使用指南 & 变现 / Guide & Monetization</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --ink:#1c2024; --sub:#5b6672; --line:#e6e9ee;
+  --brand:#0b7c5a; --brand2:#0a6e50; --accent:#e8f5ef; --warn:#b45309; --warnbg:#fff7e8;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:920px;margin:0 auto;padding:0 16px 80px}
+header{padding:38px 0 18px;text-align:center}
+h1{font-size:26px;margin:0 0 6px;letter-spacing:-.4px}
+.brand{color:var(--brand);font-weight:800}
+.sub{color:var(--sub);font-size:14px}
+.tabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:18px 0 8px;position:sticky;top:0;
+  padding:10px 0;background:linear-gradient(var(--bg) 70%,transparent);z-index:5}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:999px;
+  padding:7px 14px;font-size:13px;text-decoration:none;cursor:pointer}
+.tab:hover{border-color:var(--brand);color:var(--brand)}
+nav.lang{text-align:center;margin-bottom:10px}
+nav.lang button{border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:8px;
+  padding:5px 12px;font-size:12px;cursor:pointer;margin:0 2px}
+nav.lang button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 22px 8px;
+  margin:16px 0;box-shadow:var(--shadow)}
+h2{font-size:20px;margin:0 0 4px;display:flex;align-items:center;gap:9px}
+h2 .n{display:inline-flex;width:26px;height:26px;border-radius:8px;background:var(--accent);color:var(--brand);
+  align-items:center;justify-content:center;font-size:14px;font-weight:800;flex:none}
+.lead{color:var(--sub);font-size:14px;margin:0 0 16px}
+h3{font-size:15px;margin:18px 0 8px;color:var(--brand2)}
+p{margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:10px 0 18px}
+.money{background:linear-gradient(180deg,#fff, #fbfdfc);border:1px solid var(--line);border-radius:12px;padding:16px}
+.money .price{font-size:22px;font-weight:800;color:var(--brand);margin:6px 0 2px}
+.money .who{font-size:12px;color:var(--sub)}
+.money ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--sub)}
+.money ul li{margin:3px 0}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0 18px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--sub);font-weight:600;font-size:12.5px}
+tr:last-child td{border-bottom:none}
+code{background:#f0f2f5;border-radius:5px;padding:1px 5px;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;
+  word-break:break-all;color:#334}
+pre{background:#1f2429;color:#e6edf3;border-radius:10px;padding:13px 14px;overflow:auto;font:12.5px/1.6 ui-monospace,monospace;margin:8px 0 16px}
+pre code{background:none;color:inherit;padding:0}
+.steps{counter-reset:s;list-style:none;padding:0;margin:8px 0 18px}
+.steps li{position:relative;padding:9px 0 9px 38px;border-bottom:1px solid var(--line);font-size:14px}
+.steps li:last-child{border-bottom:none}
+.steps li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:9px;
+  width:24px;height:24px;border-radius:7px;background:var(--accent);color:var(--brand);
+  font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.tag{display:inline-block;background:var(--accent);color:var(--brand);border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600}
+.ok{color:var(--brand);font-weight:600}
+.limit{background:var(--warnbg);border:1px solid #f4dfb6;border-radius:10px;padding:12px 14px;font-size:13px;color:#7c4b06;margin:10px 0 18px}
+.big{font-size:15px}
+.en{display:none}
+html[data-lang="en"] .en{display:inline}
+html[data-lang="en"] .zh{display:none}
+html[data-lang="en"] .enblock{display:block}
+html[data-lang="en"] .zhblock{display:none}
+.zhblock{display:block}.enblock{display:none}
+a{color:var(--brand)}
+.foot{text-align:center;color:var(--sub);font-size:12px;padding:26px 10px 0}
+.pill{display:inline-block;background:var(--accent);color:var(--brand);border-radius:999px;padding:3px 11px;font-size:12px;font-weight:600;margin:0 4px 0 0}
+@media(max-width:560px){h1{font-size:22px}section{padding:18px 15px 6px}th,td{padding:9px 5px;font-size:12.5px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1><span class="brand">JAY MA</span> · WhatsTranslate</h1>
+  <div class="sub">
+    <span class="zh">使用指南 &amp; 变现方案　·　外贸多语言翻译工具</span>
+    <span class="en">Usage Guide &amp; Monetization　·　Multilingual translation for cross-border trade</span>
+  </div>
+  <nav class="lang">
+    <button id="zhBtn" class="on" onclick="setLang('zh')">中文</button>
+    <button id="enBtn" onclick="setLang('en')">English</button>
+  </nav>
+  <div class="tabs">
+    <a class="tab" href="#money"><span class="zh">怎么赚钱</span><span class="en">Monetization</span></a>
+    <a class="tab" href="#pc"><span class="zh">电脑端</span><span class="en">Desktop</span></a>
+    <a class="tab" href="#phone"><span class="zh">手机端</span><span class="en">Mobile</span></a>
+    <a class="tab" href="#voice"><span class="zh">语音听译</span><span class="en">Voice</span></a>
+    <a class="tab" href="#line"><span class="zh">合规边界</span><span class="en">Compliance</span></a>
+  </nav>
+</header>
+
+<!-- 1. 变现 -->
+<section id="money">
+  <h2><span class="n">1</span><span class="zh">这个翻译怎么赚钱</span><span class="en">How to make money with it</span></h2>
+  <p class="lead">
+    <span class="zh">先说清楚：<b>软件本身开源免费（AGPL-3.0）</b>，不能靠卖授权赚钱，也不能卖"自动回复机器人"（那既违规又不合规）。赚钱靠的是围绕它的<b>服务</b>——这也是国外同类工具（WATransChat 等）通行的做法。</span>
+    <span class="en">First, be clear: <b>the software itself is free open-source (AGPL-3.0)</b>. You don't sell licenses, and you don't sell an "auto-reply bot" (that breaks both the rules and compliance). You make money on the <b>services</b> around it — the same model mature tools in this space use.</span>
+  </p>
+
+  <div class="grid">
+    <div class="money">
+      <div class="zh"><b>① 配置服务费</b><div class="price">$30–80 <span class="who">/ 一次性</span></div><ul>
+        <li>帮客户装好插件/油猴</li><li>配好翻译网关</li><li>手机端自动化一次配通</li></ul></div>
+      <div class="en"><b>① Setup fee</b><div class="price">$30–80 <span class="who">/ one-time</span></div><ul>
+        <li>Install the extension / userscript</li><li>Configure the translation gateway</li><li>Set up phone automation once</li></ul></div>
+    </div>
+    <div class="money">
+      <div class="zh"><b>② 托管网关订阅</b><div class="price">$9–29 <span class="who">/ 月</span></div><ul>
+        <li>你替客户维护服务器和 engine</li><li>客户零部署、开箱即用</li><li>按调用量分档</li></ul></div>
+      <div class="en"><b>② Hosted gateway</b><div class="price">$9–29 <span class="who">/ month</span></div><ul>
+        <li>You maintain the server &amp; engines</li><li>Customer deploys nothing</li><li>Tiers by usage volume</li></ul></div>
+    </div>
+    <div class="money">
+      <div class="zh"><b>③ 私有化部署</b><div class="price">$150–400 <span class="who">/ 一次性</span></div><ul>
+        <li>给公司内网/自有服务器部署</li><li>数据不出公司</li><li>含培训与交接</li></ul></div>
+      <div class="en"><b>③ Private deployment</b><div class="price">$150–400 <span class="who">/ one-time</span></div><ul>
+        <li>Deploy on their own server / intranet</li><li>Data never leaves the company</li><li>Includes training &amp; handover</li></ul></div>
+    </div>
+    <div class="money">
+      <div class="zh"><b>④ 定制与话术库</b><div class="price">按项目报价</div><ul>
+        <li>行业话术库、多语种扩展</li><li>对接自有系统</li><li>按需加功能</li></ul></div>
+      <div class="en"><b>④ Customization</b><div class="price">Per project</div><ul>
+        <li>Industry phrasebooks, more languages</li><li>Integrate with their systems</li><li>Feature requests</li></ul></div>
+    </div>
+  </div>
+
+  <h3><span class="zh">为什么客户愿意付钱（你的卖点）</span><span class="en">Why customers pay (your pitch)</span></h3>
+  <table>
+    <tr><th><span class="zh">痛点</span><span class="en">Pain point</span></th><th><span class="zh">你的方案</span><span class="en">Your solution</span></th></tr>
+    <tr><td><span class="zh">不想买 Meta 商业 API / 怕用灰色协议号封号</span><span class="en">Don't want Meta Business API or shady protocol accounts</span></td><td><span class="zh">纯翻译层，<span class="ok">不登录、不群发、不模拟人工</span></span><span class="en">Pure translation layer, <span class="ok">no login, no mass-messaging, no impersonation</span></span></td></tr>
+    <tr><td><span class="zh">团队没人懂西语/阿语/俄语</span><span class="en">Nobody on the team reads Spanish/Arabic/Russian</span></td><td><span class="zh">33 语种 + 自动降级引擎</span><span class="en">33 languages + fallback engines</span></td></tr>
+    <tr><td><span class="zh">手机上看不懂客户的语音</span><span class="en">Can't understand voice notes on the phone</span></td><td><span class="zh">单按钮听译，本地免费识别</span><span class="en">One-tap voice transcription, free local model</span></td></tr>
+    <tr><td><span class="zh">嫌复制粘贴麻烦</span><span class="en">Copy-paste is a hassle</span></td><td><span class="zh">收到消息自动弹译文通知</span><span class="en">Translation pops up automatically as a notification</span></td></tr>
+  </table>
+
+  <h3><span class="zh">去哪里找客户</span><span class="en">Where to find customers</span></h3>
+  <p class="big">
+    <span class="zh">开源版当免费引流 → 挂"配置服务 / 托管订阅"转化。渠道：外贸与跨境卖家社群、独立站 SEO（"WhatsApp translator for business"）、Fiverr / Upwork 上卖配置服务、Product Hunt、YouTube 演示视频。</span>
+    <span class="en">Use the free open-source version as a funnel → convert with setup/hosting. Channels: cross-border seller communities, SEO ("WhatsApp translator for business"), Fiverr/Upwork setup gigs, Product Hunt, YouTube demos.</span>
+  </p>
+</section>
+
+<!-- 2. 电脑端 -->
+<section id="pc">
+  <h2><span class="n">2</span><span class="zh">电脑端怎么用</span><span class="en">Desktop — how to use it</span></h2>
+  <p class="lead">
+    <span class="zh">一句话：<b>不管你用哪种电脑，都有办法用上翻译</b>——Chrome/Edge 用插件，Firefox/Safari 用油猴，坚持官方桌面客户端用注入，实在不行用独立窗口。</span>
+    <span class="en">Short version: <b>whatever computer you use, there's a way</b> — Chrome/Edge use the extension, Firefox/Safari use the userscript, official desktop app uses injection, or fall back to a standalone window.</span>
+  </p>
+  <table>
+    <tr><th><span class="zh">你的浏览器 / 系统</span><span class="en">Browser / OS</span></th><th><span class="zh">怎么做</span><span class="en">What to do</span></th></tr>
+    <tr><td>Chrome / Edge</td><td><span class="zh"><span class="tag">最方便</span> 打开 <code>chrome://extensions</code> → 开发者模式 → 加载已解压的扩展 → 选 <code>extension/</code> 目录 → 弹窗里填网关地址。</span><span class="en"><span class="tag">Easiest</span> Open <code>chrome://extensions</code> → Developer mode → Load unpacked → select <code>extension/</code> → set gateway URL in the popup.</span></td></tr>
+    <tr><td>Firefox / Safari / Opera</td><td><span class="zh">装油猴管理器 Tampermonkey → 导入 <code>userscript/whatsapp-translate.user.js</code>。一份脚本全浏览器通用。</span><span class="en">Install Tampermonkey → import <code>userscript/whatsapp-translate.user.js</code>. One script covers all browsers.</span></td></tr>
+    <tr><td><span class="zh">官方桌面客户端（Windows）</span><span class="en">Official desktop app (Windows)</span></td><td><span class="zh">底层是网页内核，用注入脚本 <code>desktop/injector/</code>（双击 bat）。</span><span class="en">It's a web shell — use the injector <code>desktop/injector/</code> (double-click the .bat).</span></td></tr>
+    <tr><td><span class="zh">官方桌面客户端（macOS）</span><span class="en">Official desktop app (macOS)</span></td><td><span class="zh">真原生、无法注入 → 改用"独立窗口"（把网页版安装为应用），体验几乎一样。</span><span class="en">Truly native, can't inject → use a standalone window (install web version as an app); near-identical experience.</span></td></tr>
+    <tr><td><span class="zh">独立窗口（推荐）</span><span class="en">Standalone window (recommended)</span></td><td><span class="zh">网页版点地址栏"安装应用"，插件照常生效，无地址栏、有独立图标。</span><span class="en">Click "Install app" in the address bar; extensions still work, no address bar, own icon.</span></td></tr>
+  </table>
+  <h3><span class="zh">装好后怎么用</span><span class="en">Using it day to day</span></h3>
+  <ol class="steps">
+    <li class="zh">打开 <code>web.whatsapp.com</code>，手机扫码登录。</li><li class="en">Open <code>web.whatsapp.com</code> and scan the QR code.</li>
+    <li class="zh">收到外文消息，气泡下方自动出现<span class="ok">中文译文</span>（标注 AI 译文）。</li><li class="en">Incoming foreign messages get an <span class="ok">inline translation</span> under the bubble (labelled AI).</li>
+    <li class="zh">你要回复时输入中文，点"<b>译→发</b>"——只把译文填进输入框，<b>发送仍由你本人点</b>。</li><li class="en">To reply, type in your language and click "<b>Translate→Send</b>" — it only fills the input box, <b>you still press send</b>.</li>
+    <li class="zh">语音条下方出现"AI 转写原文 + 译文"（见下方语音部分）。</li><li class="en">Voice notes show "AI transcript + translation" below (see Voice below).</li>
+  </ol>
+  <div class="limit"><span class="zh"><b>没有网关时不装懂：</b>插件不会假装翻译成功，消息照常显示原文。先在网关里配好引擎再用。</span><span class="en"><b>No gateway, no fake translation:</b> without a configured engine the extension shows the original text — it never pretends.</span></div>
+</section>
+
+<!-- 3. 手机端 -->
+<section id="phone">
+  <h2><span class="n">3</span><span class="zh">手机端怎么用</span><span class="en">Mobile — how to use it</span></h2>
+  <p class="lead">
+    <span class="zh">浏览器插件插不进 WhatsApp 原生 App，所以手机端走<b>系统自动化</b>，不是复制粘贴。设置一次，之后全自动。</span>
+    <span class="en">A browser extension can't inject into the native WhatsApp app, so mobile uses <b>OS-level automation</b>, not copy-paste. Set it up once, then it's automatic.</span>
+  </p>
+
+  <h3>🤖 <span class="zh">安卓（自动，最接近理想）</span><span class="en">Android (automatic, closest to ideal)</span></h3>
+  <p class="zh">免费工具 <b>MacroDroid</b> 监听 WhatsApp 通知 → 调网关翻译 → 通知栏直接弹中文译文。不用打开 App、不用复制。</p>
+  <p class="en">Free tool <b>MacroDroid</b> watches WhatsApp notifications → calls the gateway → pops a Chinese translation as a notification. No opening the app, no copy-paste.</p>
+  <ol class="steps">
+    <li class="zh">应用商店装 MacroDroid（免费版够用）；WhatsApp 设置 → 通知 → 打开"显示预览"。</li><li class="en">Install MacroDroid (free); WhatsApp → Settings → Notifications → enable "Show previews".</li>
+    <li class="zh">新建宏：触发器选 <code>Notification Received</code>，App 选 WhatsApp。</li><li class="en">New macro: trigger <code>Notification Received</code>, app = WhatsApp.</li>
+    <li class="zh">加动作 <code>HTTP Request</code>（GET），URL 填下面那行，把响应存到变量 <code>translated</code>。</li><li class="en">Add action <code>HTTP Request</code> (GET) with the URL below; store the response in variable <code>translated</code>.</li>
+    <li class="zh">加动作 <code>Show Notification</code>，内容填 <code>translated</code>。保存启用。</li><li class="en">Add action <code>Show Notification</code> with content <code>translated</code>. Save &amp; enable.</li>
+  </ol>
+  <pre><code>https://whats-translate-gw-31070.app.workbuddy.host/api/t?sharecode=Q53VAFNIND&amp;text={notification_text}&amp;to=zh</code></pre>
+  <p class="zh"><code>{notification_text}</code> 在 MacroDroid 里用变量按钮插入"Notification text"；<code>sharecode</code> 必须保留。详细截图步骤见 <a href="mobile/ANDROID.md">mobile/ANDROID.md</a>。</p>
+  <p class="en">Insert <code>{notification_text}</code> via the variable button ("Notification text"); keep the <code>sharecode</code>. Full steps: <a href="mobile/ANDROID.md">mobile/ANDROID.md</a>.</p>
+
+  <h3>🍎 <span class="zh">苹果（受系统限制，分两种）</span><span class="en">iPhone (two options, OS-limited)</span></h3>
+  <p class="zh"><b>iOS 27+：</b>快捷指令 →「自动化」→ 触发器选"收到通知"→ WhatsApp → 获取通知正文 → 用上面的网关 URL 翻译 → 显示通知。<b>关掉"运行前询问"</b>才能全自动。</p>
+  <p class="en"><b>iOS 27+:</b> Shortcuts → Automation → trigger "Notification Received" → WhatsApp → get notification content → translate via the gateway URL above → show notification. <b>Turn off "Ask Before Running"</b> for full automation.</p>
+  <p class="zh"><b>iOS 26 及以下：</b>没有通知自动化，只能"一键快捷指令"——复制/分享消息后跑一下出译文。详细步骤见 <a href="mobile/IOS.md">mobile/IOS.md</a>。</p>
+  <p class="en"><b>iOS 26 and older:</b> no notification automation — use a one-tap Shortcut: copy/share a message, run it, get the translation. Full steps: <a href="mobile/IOS.md">mobile/IOS.md</a>.</p>
+  <div class="limit"><span class="zh"><b>iOS 的硬限制：</b>第三方不能改 WhatsApp 聊天界面里的文字，只能"另弹一条译文通知"，原消息还在。这是系统沙盒限制，任何工具都绕不过——不是本项目的缺陷。</span><span class="en"><b>Hard iOS limit:</b> third parties can't rewrite text inside WhatsApp's chat UI — only a separate translation notification, original stays. This is an OS sandbox limit no tool can bypass; not a flaw in this project.</span></div>
+
+  <h3><span class="zh">写消息（中文 → 对方语言）</span><span class="en">Writing a message (your language → theirs)</span></h3>
+  <p class="zh">两端通用：打开网关的手机页 <a href="https://whats-translate-gw-31070.app.workbuddy.host/m?sharecode=Q53VAFNIND">/m</a>（可加到桌面成 PWA），输入中文译成对方语言，复制后粘到 WhatsApp。快捷指令里把 <code>to=zh</code> 改成 <code>to=en/es/ru/ar/pt</code> 即可。</p>
+  <p class="en">Both platforms: open the gateway's mobile page <a href="https://whats-translate-gw-31070.app.workbuddy.host/m?sharecode=Q53VAFNIND">/m</a> (add to home screen as a PWA), translate your text into their language, copy and paste into WhatsApp. In Shortcuts, change <code>to=zh</code> to <code>to=en/es/ru/ar/pt</code>.</p>
+</section>
+
+<!-- 4. 语音 -->
+<section id="voice">
+  <h2><span class="n">4</span><span class="zh">语音听译（听不懂怎么办）</span><span class="en">Voice translation (when you can't understand a voice note)</span></h2>
+  <p class="lead">
+    <span class="zh">这是客户最痛的点。两端都能做，且识别走<b>免费本地模型</b>，不花钱、数据不出机器。</span>
+    <span class="en">This is the biggest pain point. Both platforms can do it, using a <b>free local model</b> — no cost, data stays on the device.</span>
+  </p>
+  <h3><span class="zh">手机：单按钮听译（最简）</span><span class="en">Phone: one-button listen &amp; translate</span></h3>
+  <ol class="steps">
+    <li class="zh">打开 <a href="https://whats-translate-gw-31070.app.workbuddy.host/m?sharecode=Q53VAFNIND">手机页 /m</a>。</li><li class="en">Open the <a href="https://whats-translate-gw-31070.app.workbuddy.host/m?sharecode=Q53VAFNIND">mobile page /m</a>.</li>
+    <li class="zh">点一下大按钮开始 → 播放客户的语音条（或选语音文件）→ 再点一下结束。</li><li class="en">Tap the big button to start → play the customer's voice note (or pick an audio file) → tap again to stop.</li>
+    <li class="zh">自动显示<span class="ok">中文大字译文</span> + 原文小字，并自动复制到剪贴板。</li><li class="en">Shows <span class="ok">large Chinese translation</span> + original text, auto-copied to clipboard.</li>
+  </ol>
+  <h3><span class="zh">电脑：语音条下方直接出结果</span><span class="en">Desktop: results appear under the voice bubble</span></h3>
+  <p class="zh">插件从浏览器已解密的 <code>blob:</code> URL 读取语音 → 转成原文 → 再用同一套引擎译目标语言。会显示"AI 转写"标注。</p>
+  <p class="en">The extension reads the already-decrypted <code>blob:</code> URL from the browser → transcribes → translates with the same engine. Labelled "AI transcript".</p>
+  <div class="limit"><span class="zh"><b>如实说明：</b>WhatsApp 原生语音条被系统沙盒保护，第三方无法"零操作"自动抓取，所以手机端要你点一下/录一下音；WhatsApp 官方转录不进通知栏；安卓官方转录不支持中文。这是系统限制，本项目不越狱、不用企业证书、不碰端到端加密。</span><span class="en"><b>Honest note:</b> native WhatsApp voice notes are sandbox-protected — no third party can grab them with zero interaction, so on phone you tap once / record. WhatsApp's own transcript doesn't reach notifications; Android's built-in transcript doesn't support Chinese. OS limits — this project doesn't jailbreak, use enterprise certs, or touch end-to-end encryption.</span></div>
+</section>
+
+<!-- 5. 合规 -->
+<section id="line">
+  <h2><span class="n">5</span><span class="zh">合规边界（也是卖点）</span><span class="en">Compliance (also a selling point)</span></h2>
+  <table>
+    <tr><td>✅</td><td><span class="zh">不登录任何账号、不用非官方协议、不自动发消息</span><span class="en">No login, no unofficial protocol, no auto-sending</span></td></tr>
+    <tr><td>✅</td><td><span class="zh">只做"显示译文 + 填输入框"，发送由真人确认</span><span class="en">Only displays translations &amp; fills the input — a human presses send</span></td></tr>
+    <tr><td>✅</td><td><span class="zh">语音取自浏览器已解密的 blob，不碰端到端加密</span><span class="en">Voice from browser's decrypted blob, never touches E2E encryption</span></td></tr>
+    <tr><td>✅</td><td><span class="zh">机器输出一律标注 AI，不冒充人工</span><span class="en">All machine output labelled AI, never impersonates a human</span></td></tr>
+    <tr><td>✅</td><td><span class="zh">开源可审计（AGPL-3.0 · JAY MA），数据可留在自己机器</span><span class="en">Open-source &amp; auditable (AGPL-3.0 · JAY MA), data can stay on your machine</span></td></tr>
+  </table>
+</section>
+
+<div class="foot">
+  <span class="zh"><span class="pill">已部署网关</span> whats-translate-gw-31070.app.workbuddy.host/?sharecode=Q53VAFNIND<br>
+  GitHub: github.com/qilinrelease2026-dot/whats-translate　·　JAY MA　·　AGPL-3.0</span>
+  <span class="en"><span class="pill">Live gateway</span> whats-translate-gw-31070.app.workbuddy.host/?sharecode=Q53VAFNIND<br>
+  GitHub: github.com/qilinrelease2026-dot/whats-translate　·　JAY MA　·　AGPL-3.0</span>
+</div>
+</div>
+<script>
+function setLang(l){
+  document.documentElement.setAttribute('data-lang',l);
+  document.getElementById('zhBtn').classList.toggle('on',l==='zh');
+  document.getElementById('enBtn').classList.toggle('on',l==='en');
+  try{localStorage.setItem('wt-guide-lang',l)}catch(e){}
+}
+(function(){var l='zh';try{l=localStorage.getItem('wt-guide-lang')||'zh'}catch(e){}setLang(l)})();
+</script>
+</body>
+</html>
