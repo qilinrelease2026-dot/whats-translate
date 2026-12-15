@@ -216,15 +216,25 @@ a{color:var(--brand)}
     <li class="zh">点一下大按钮开始 → 播放客户的语音条（或选语音文件）→ 再点一下结束。</li><li class="en">Tap the big button to start → play the customer's voice note (or pick an audio file) → tap again to stop.</li>
     <li class="zh">自动显示<span class="ok">中文大字译文</span> + 原文小字，并自动复制到剪贴板。</li><li class="en">Shows <span class="ok">large Chinese translation</span> + original text, auto-copied to clipboard.</li>
   </ol>
+  <h3><span class="zh">安卓：语音半自动，直接弹中文译文</span><span class="en">Android: semi-auto voice → Chinese notification</span></h3>
+  <p class="zh">把语音条「另存/转发」到手机固定文件夹 <code>Download/WTVoice</code>，一个免费的 MacroDroid 定时宏会自动识别并<b>直接弹中文译文通知</b>——比同类工具（只转写原文）多走一步，直达你能看懂的中文。一次配好，之后只做"另存"这一个动作。</p>
+  <p class="en">Save/forward the voice note into a fixed folder <code>Download/WTVoice</code>; a free MacroDroid timer macro transcribes it and <b>pops a Chinese translation notification</b> — one step further than tools that only transcribe the original, so you get Chinese you can actually read. Set up once; afterwards you only "save".</p>
+  <p class="zh">配置详情见 <a href="mobile/ANDROID.md">mobile/ANDROID.md</a>「语音半自动」章节。网关已加文件上传端点 <code>/api/transcribe/upload</code>，免费本地识别。</p>
+  <p class="en">Full steps in <a href="mobile/ANDROID.md">mobile/ANDROID.md</a> "semi-auto voice". The gateway exposes <code>/api/transcribe/upload</code> using the free local engine.</p>
   <h3><span class="zh">电脑：语音条下方直接出结果</span><span class="en">Desktop: results appear under the voice bubble</span></h3>
-  <p class="zh">插件从浏览器已解密的 <code>blob:</code> URL 读取语音 → 转成原文 → 再用同一套引擎译目标语言。会显示"AI 转写"标注。</p>
-  <p class="en">The extension reads the already-decrypted <code>blob:</code> URL from the browser → transcribes → translates with the same engine. Labelled "AI transcript".</p>
+  <p class="zh">插件从浏览器已解密的 <code>blob:</code> URL 读取语音 → 转成原文 → 再用同一套引擎译目标语言。会显示"AI 转写"标注。<b>译文翻一次就存本地</b>，滚动、切走再切回、整页刷新都不丢、不重复请求。</p>
+  <p class="en">The extension reads the already-decrypted <code>blob:</code> URL → transcribes → translates with the same engine. Labelled "AI transcript". <b>Translations are cached locally after one pass</b> — scrolling, switching away and back, or a full refresh keeps them with zero repeat requests.</p>
   <div class="limit"><span class="zh"><b>如实说明：</b>WhatsApp 原生语音条被系统沙盒保护，第三方无法"零操作"自动抓取，所以手机端要你点一下/录一下音；WhatsApp 官方转录不进通知栏；安卓官方转录不支持中文。这是系统限制，本项目不越狱、不用企业证书、不碰端到端加密。</span><span class="en"><b>Honest note:</b> native WhatsApp voice notes are sandbox-protected — no third party can grab them with zero interaction, so on phone you tap once / record. WhatsApp's own transcript doesn't reach notifications; Android's built-in transcript doesn't support Chinese. OS limits — this project doesn't jailbreak, use enterprise certs, or touch end-to-end encryption.</span></div>
 </section>
 
 <!-- 5. 合规 -->
 <section id="line">
   <h2><span class="n">5</span><span class="zh">合规边界（也是卖点）</span><span class="en">Compliance (also a selling point)</span></h2>
+  <div class="limit" style="background:var(--accent);border-color:#bfe3d2;color:#0b5c44">
+    <b><span class="zh">为什么比同类工具更好用</span><span class="en">Why it's better than similar tools</span></b><br>
+    <span class="zh">同类插件要么要你买 API key、要么 hook WhatsApp 内部模块改消息正文（易失效、有封号风险）、要么要扫码登录；本地 AI 方案又要 22GB 磁盘+16GB 内存、手机上用不了。<b>我们是唯一同时做到：免费免 key + 不登录 + 不自动发 + 不碰加密 + 手机可用</b>；译文翻一次本地缓存，滚动/刷新都不丢；语音直达中文译文（同类只转写原文）。</span>
+    <span class="en">Other plugins either need a paid API key, hook WhatsApp internals and rewrite message bodies (fragile, ban risk), or require QR login; local-AI options need 22GB disk + 16GB RAM and don't work on phones. <b>We are the only one that is simultaneously: free &amp; key-free + no login + no auto-send + no encryption tampering + works on phone</b>. Translations are cached after one pass and survive scrolling/refresh; voice goes straight to Chinese (others only transcribe the original).</span>
+  </div>
   <table>
     <tr><td>✅</td><td><span class="zh">不登录任何账号、不用非官方协议、不自动发消息</span><span class="en">No login, no unofficial protocol, no auto-sending</span></td></tr>
     <tr><td>✅</td><td><span class="zh">只做"显示译文 + 填输入框"，发送由真人确认</span><span class="en">Only displays translations &amp; fills the input — a human presses send</span></td></tr>

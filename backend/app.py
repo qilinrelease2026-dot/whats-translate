@@ -36,7 +36,7 @@ def _load_dotenv():
 _load_dotenv()
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -176,6 +176,106 @@ def transcribe(body: TranscribeIn):
             "translated": translated, "translate_engine": translate_engine,
             "translate_ok": translate_ok, "source": source, "target": body.target,
             "demo": result.engine == "demo"}
+
+
+def _parse_multipart(body: bytes, content_type: str):
+    """零依赖解析 multipart/form-data，返回 (fields, file_bytes, filename, mime)。
+
+    MacroDroid / Tasker 的 HTTP Request 用「Content Body → 从文件」发出的是
+    multipart 文件字段。这里用标准库手工解析，避免引入 python-multipart
+    （requirements.txt 未包含它，部署沙箱会缺，加了会破坏启动）。
+    """
+    fields = {}
+    file_bytes, filename, mime = b"", "", ""
+    m = re.search(r"boundary=(?:\"([^\"]+)\"|([^;]+))", content_type or "")
+    if not m:
+        return fields, file_bytes, filename, mime
+    boundary = (m.group(1) or m.group(2)).strip().encode("utf-8")
+    for part in body.split(b"--" + boundary):
+        if b"\r\n\r\n" not in part:
+            continue
+        head, _, chunk = part.partition(b"\r\n\r\n")
+        if chunk.endswith(b"\r\n"):
+            chunk = chunk[:-2]
+        head_text = head.decode("utf-8", "replace")
+        disp = re.search(r"content-disposition:\s*form-data;([^\r\n]*)", head_text, re.I)
+        if not disp:
+            continue
+        params = {}
+        for k, v1, v2 in re.findall(r'([^;="\s]+)\s*=\s*(?:"([^"]*)"|([^;\s]+))', disp.group(1)):
+            params[k.strip().lower()] = (v1 or v2).strip()
+        name = params.get("name", "")
+        if "filename" in params:
+            filename = params.get("filename") or filename
+            cm = re.search(r"content-type:\s*([^\r\n]+)", head_text, re.I)
+            mime = cm.group(1).strip() if cm else ""
+            file_bytes = chunk
+        elif name:
+            fields[name] = chunk.decode("utf-8", "replace")
+    return fields, file_bytes, filename, mime
+
+
+def _upload_response(data: dict, plain: bool):
+    """plain=1 返回纯文本（通知/Show Notification 直接取用），否则返回 JSON。"""
+    if plain:
+        return PlainTextResponse(data.get("result_text") or data.get("error") or "")
+    return JSONResponse(data)
+
+
+@app.post("/api/transcribe/upload")
+async def transcribe_upload(request: Request, source: str = "", target: str = "zh",
+                            translate: bool = True, plain: int = 0):
+    """语音文件上传转写 —— 给 MacroDroid / Tasker 用的 multipart 端点。
+
+    支持两种 body：
+      1) multipart/form-data（推荐）：字段名 file；curl -F "file=@voice.ogg"
+      2) 原始二进制 body：MacroDroid「HTTP Request → Content Body → 从文件」，
+         可用 query 的 filename / mime 指定元信息
+    query 参数：source / target / translate / plain(=1 返回纯文本译文，便于通知直接显示)
+    合规：无可用转写引擎时 ok=False，绝不编造假转写。
+    """
+    ctype = request.headers.get("content-type", "")
+    raw = await request.body()
+    filename = request.query_params.get("filename") or "voice.ogg"
+    mime = request.query_params.get("mime") or ""
+
+    if ctype.lower().startswith("multipart/form-data"):
+        fields, fb, fname, fmime = _parse_multipart(raw, ctype)
+        source = fields.get("source") or source
+        target = fields.get("target") or target
+        if "translate" in fields:
+            translate = fields["translate"].strip().lower() not in ("0", "false", "no")
+        audio = fb
+        if fb:
+            filename = fname or filename
+            mime = fmime or mime
+    else:
+        audio = raw
+        mime = mime or ctype.split(";")[0].strip() or "audio/ogg"
+
+    empty = {"text": "", "translated": "", "result_text": "",
+             "source": source, "target": target}
+    if not audio:
+        return _upload_response({"ok": False, "error": "empty audio", **empty}, plain)
+
+    result = asr_router.transcribe(audio, filename, mime or "audio/ogg", source)
+    if not result.ok or not result.text:
+        return _upload_response(
+            {"ok": False, "error": result.error or "transcribe failed",
+             "engine": result.engine, **empty,
+             "hint": "语音转写暂不可用，请改用文字或转人工"}, plain)
+
+    original = result.text
+    src = source or router.detect(original)
+    if src not in BY_CODE:
+        src = ""
+    translated = ""
+    if translate and src != target and target in BY_CODE:
+        translated = router.translate(original, src, target).text
+    return _upload_response(
+        {"ok": True, "engine": result.engine, "text": original,
+         "translated": translated, "result_text": translated or original,
+         "source": src, "target": target, "demo": result.engine == "demo"}, plain)
 
 
 @app.get("/api/region-lang/{region}")

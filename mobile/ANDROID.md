@@ -76,3 +76,76 @@ https://whats-translate-gw-31070.app.workbuddy.host/api/t?sharecode=Q53VAFNIND
 3. 网关自动转写成原文 + 中文译文，分别显示，可复制译文。
 
 说明（如实）：WhatsApp 原生 App 的语音条无法被第三方自动抓取（系统沙盒限制），这一步需要你录音或选文件。识别走免费本地模型，不花钱；首次转写稍慢。也可以自己部署带模型的网关替代线上演示地址。
+
+## 语音半自动：收到语音条自动弹中文译文（MacroDroid）
+
+上面「手动点一下」之外，还能用 MacroDroid 做到**接近自动**：你只需把语音条另存一次，之后转写、翻译成中文、弹通知全自动。
+
+### 先把边界说清楚（重要，避免误解）
+
+- 开源 App **anti-vocale** 能做到「语音到达即自动转写、零点击」，靠的是**原生 App 的两个特权**：`FileObserver` 监听 WhatsApp 语音文件夹 + 系统文件夹授权（SAF）。这需要在手机里**专门装一个 App**。
+- **MacroDroid / Tasker 免费版做不到真·零点击**：系统通知里只有「语音消息 / Voice message (0:04)」这类**文字**，既不给你语音文件路径，也不给音频字节；免费 MacroDroid 也没有「文件被创建」触发器。所以任何声称「只靠通知就能自动抓语音条」的说法都不成立。
+- 我们的折中方案是**半自动**：你在 WhatsApp 里把语音条**另存/转发到**一个固定文件夹（多这一步），之后由宏自动完成「转写 → 译中文 → 弹通知」。
+
+全程合规：**不登录任何账号、不自动发消息、不碰消息加密、不模拟人工操作**；译文只作为**一条新通知**显示，不改写、不替换 WhatsApp 里的原消息。
+
+### 准备（一次）
+
+1. 在手机文件管理器里建文件夹：`Download/WTVoice`。
+2. 首次运行时，MacroDroid 会请求访问该文件夹，选「允许 / 使用此文件夹」。
+3. 网关用已部署地址（下方 URL 已含 `sharecode`，勿删）：
+   ```
+   https://whats-translate-gw-31070.app.workbuddy.host
+   ```
+
+### 宏 A（可选）：收到语音时提醒你另存
+
+- **触发器**：`Notification Received` → App 选 WhatsApp → 匹配文本包含 `Voice message` 或 `语音`。
+- **动作**：`Show Notification`，标题「检测到语音」，内容「请把这条语音另存到 Download/WTVoice」。
+- 作用：避免你忘记另存；不需要可跳过此宏。
+
+### 宏 B（核心）：轮询文件夹 → 上传 → 弹中文译文
+
+- **触发器**：`Regular Interval`（定期触发），间隔设 `30 秒`。
+  （免费版没有「文件被创建」触发器，所以用定时轮询代替。）
+- **动作**，按顺序：
+  1. `File Operation` → `List Files` → 目录填 `/storage/emulated/0/Download/WTVoice`，把文件列表存入变量（如 `files`）。
+  2. `For Each` 遍历 `files`，对每个新文件（`*.opus / *.ogg / *.m4a / *.aac / *.mp3` 等音频）：
+     - `HTTP Request`
+       - Method: `POST`
+       - URL：
+         ```
+         https://whats-translate-gw-31070.app.workbuddy.host/api/transcribe/upload?sharecode=Q53VAFNIND&source=&target=zh&plain=1
+         ```
+       - Content Type: `multipart/form-data`
+       - Content Body → **从文件（from file）** → 选择当前遍历到的语音文件，字段名填 `file`
+       - 勾选 `Block next action until complete`
+       - 响应存入字符串变量 `zh`
+     - `Show Notification` → 标题「语音译文」，内容填变量 `zh`（即 `result_text`，中文译文）。
+     - （可选）处理完后把文件移动/删除到 `WTVoice/done`，避免下次重复上传。
+- **约束 Constraints**（可选）：加 `Screen is off` 或仅在充电时运行，减少耗电。
+
+保存并启用宏 B。之后你每次把语音另存到该文件夹，约 30 秒内通知栏就会弹出中文译文。
+
+### 端点说明（供排查）
+
+上传接口：`POST /api/transcribe/upload`（也支持把音频作为原始二进制 body 直接 POST，`Content-Type: audio/ogg`）。
+- 请求：multipart 字段 `file`（音频文件）；可选 query `source`（源语言，留空自动检测）、`target`（默认 `zh`）、`translate`（默认 `true`）、`plain`（`1` 时直接返回纯文本译文，方便通知显示）。
+- 返回（JSON）：
+  ```json
+  {"ok": true, "text": "Where is my order?", "translated": "我的订单在哪里？", "result_text": "我的订单在哪里？", "source": "en", "target": "zh", "engine": "local"}
+  ```
+  `result_text` = 译文（有译文时）或原文（未翻译时），通知里直接取这个字段即可。
+- 识别失败时返回 `{"ok": false, "error": "..."}`，**不会编造假译文**。
+- 免费版 MacroDroid 上限 5 个宏：宏 A + 宏 B 会占 2 个，加上文字翻译宏共 3 个，仍在免费额度内。
+
+### 已做到 / 做不到（如实）
+
+| 场景 | 是否支持 |
+|---|---|
+| 监听文字消息并自动译中文弹通知 | ✅ 全自动（见上文「通知实时翻译」宏） |
+| 语音条：另存到文件夹后自动转写+译中文+弹通知 | ✅ 半自动（本节宏 B） |
+| 语音条：到达即零点击自动转写（anti-vocale 式） | ❌ 需原生 App + 文件夹授权，MacroDroid 免费版做不到 |
+| 拿到发送者姓名 / 自动回复 / 读取加密内容 | ❌ 不做，合规红线 |
+
+说明：转写走网关的免费本地引擎（`asr: ["local"]`，faster-whisper），首次转写稍慢；译文走网关翻译链路（可配 GLM / 自托管 LibreTranslate / MyMemory 兜底）。也可以自部署网关替代线上演示地址。
