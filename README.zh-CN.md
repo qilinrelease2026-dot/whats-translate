@@ -64,10 +64,11 @@ python app.py                # http://127.0.0.1:8765
 **手机**：浏览器插件插不进 WhatsApp 原生 App，所以手机端走系统自动化，不再靠复制粘贴：
 
 - **安卓（自动）**：用免费的 MacroDroid 宏监听 WhatsApp 通知，调网关翻译后直接弹译文通知——不用打开 App、不用复制。完整步骤见 [mobile/ANDROID.md](mobile/ANDROID.md)。
-- **苹果（一键）**：用快捷指令翻译复制的文本（或从 WhatsApp 分享过来的消息）。iOS 禁止第三方读取其他 App 通知，任何第三方都做不到全自动，见 [mobile/IOS.md](mobile/IOS.md)。
-- `/m` 的 PWA 页保留，用于**写**消息前先翻译再复制进 WhatsApp。
+- **苹果**：iOS 27+ 可用"收到通知"自动化自动弹译文通知；旧系统用快捷指令翻译复制/分享的文本。全自动受 iOS 系统限制，见 [mobile/IOS.md](mobile/IOS.md)。
+- **手机语音**：`/m` 的 PWA 页新增语音区——把客户的语音条录音或选音频文件，即可返回转写原文 + 中文译文（走 `/api/transcribe`）。已部署的线上网关启用了免费本地引擎（`asr: ["local"]`），开箱可用。
+- `/m` 页也可用于**写**消息前先翻译再复制进 WhatsApp。
 
-两端都用一行式端点 `GET /api/t?text=...&to=zh`，返回纯文本译文，方便自动化工具直接取值。
+文字自动化用一行式端点 `GET /api/t?text=...&to=zh`；语音用 `POST /api/transcribe`。
 
 ### 语音条转写（可选）
 

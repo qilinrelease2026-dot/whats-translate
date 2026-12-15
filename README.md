@@ -65,10 +65,10 @@ Open `/docs` for the interactive API reference, `/m` for the mobile page.
 **Phone:** a browser extension cannot inject into WhatsApp's native app, so phone support uses OS-level automation instead of copy-paste:
 
 - **Android (auto):** a free MacroDroid macro watches WhatsApp notifications, calls the gateway, and pops the translation as a notification — no opening the app, no copy-paste. Full steps: [mobile/ANDROID.md](mobile/ANDROID.md).
-- **iOS (one tap):** a Shortcut translates copied text (or text shared from WhatsApp) via the gateway. iOS forbids reading other apps' notifications, so fully automatic is impossible for any third party — see [mobile/IOS.md](mobile/IOS.md).
-- The `/m` PWA page remains for translating what you *write* before copying it into WhatsApp.
+- **iOS:** on iOS 27+, a "notification received" automation pops a translated notification automatically; on older iOS a Shortcut translates copied/shared text. Fully automatic is limited by iOS — see [mobile/IOS.md](mobile/IOS.md).
+- **Voice on phone:** the `/m` PWA page has a voice section — record the customer's voice note (or pick an audio file) and it returns the transcript + Chinese translation via `/api/transcribe`. The hosted gateway has the free local engine enabled (`asr: ["local"]`), so it works out of the box.
 
-Both use the one-line `GET /api/t?text=...&to=zh` endpoint, which returns plain translated text for automation tools to consume.
+Text automation uses the one-line `GET /api/t?text=...&to=zh` endpoint. Voice uses `POST /api/transcribe`.
 
 ### Voice note transcription (optional)
 
