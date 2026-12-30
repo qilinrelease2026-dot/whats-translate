@@ -10,12 +10,12 @@ const self = {
 };
 const caches = {
   open: async name => ({addAll: async assets => {
-    assert.equal(name, "wt-shell-3");
-    assert.equal(assets.length, 6);
+    assert.equal(name, "wt-shell-5");
+    assert.equal(assets.length, 10);
     assert(assets.every(url => !url.startsWith("/api/")));
     steps.push("static cached");
   }}),
-  keys: async () => ["unrelated-cache", "wt-shell-2", "wt-shell-3"],
+  keys: async () => ["unrelated-cache", "wt-shell-2", "wt-shell-5"],
   delete: async name => { assert.equal(name, "wt-shell-2"); steps.push("stale deleted"); },
   match: async request => ({cached: request.url})
 };

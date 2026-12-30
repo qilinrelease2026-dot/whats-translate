@@ -1,10 +1,16 @@
 # WhatsTranslate 外贸多语言翻译助手
 
-[English](README.md) · [跨平台安装与迁移](CROSS_PLATFORM.md) · [快速指南](GUIDE.html) · [离线短语模型](LOCAL_PHRASE.md) · [云实时译音](REALTIME_TRANSLATION.md) · [WhatsApp Business 官方接入](WHATSAPP_CALLING.md)
+[单人字幕一页指南](SINGLE_LISTENER.zh-CN.md) · [语种与区号说明](LANGUAGE_REGION.md) · [English](README.md) · [跨平台安装与迁移](CROSS_PLATFORM.md) · [快速指南](GUIDE.html) · [离线短语模型](LOCAL_PHRASE.md) · [云实时译音](REALTIME_TRANSLATION.md) · [WhatsApp Business 官方接入](WHATSAPP_CALLING.md)
 
 JAY MA 的 AGPL-3.0 开源翻译网关。响应式可安装网页工作台支持手动文字双向翻译、录音/音频上传和译文复制；桌面 Chromium 扩展可选辅助 WhatsApp Web。永不自动发消息，发送前由用户审查确认。
 
-## 快速开始
+## 最新默认入口：单人通话字幕（小白闭环）
+
+打开可信 HTTPS 网关的 **`/m`**，选择自动识别（如模型支持）或手动选择对方语言、中文译文 → 检测授权音频输入 → 明确同意 → 开始 / 暂停 / 结束。仅自己屏幕显示原文和译文；对方不需要安装、网页、邀请或操作。区号可选从列表手动选择国际拨号区号，不获取电话号码，也不把区号或识别语种当成所在地、国籍或身份。
+
+普通手机个人 WhatsApp 同机通话不可由网页直接截音；可使用另一设备合法拾取外放声音，电脑需系统合法授权的音频输入。见 [单人字幕一页指南](SINGLE_LISTENER.zh-CN.md)（包含四端路线、故障恢复与管理员配置）。当前为短句实验候选，真正通话、语种识别准确性、延迟及四端实体设备仍须验收。
+
+## 管理员：快速部署
 
 1. 安装 Python 3.11 或更高版本，在虚拟环境执行 `python -m pip install -r backend/requirements.txt`。
 2. 将 `.env.example` 复制到 `backend/.env`。文字翻译：配置可信自托管 LibreTranslate 地址及 `TRUST_LIBRETRANSLATE=1`。音频：配置 `ASR_LOCAL=1`（首次须下载模型）或明确可信自托管 ASR。也可按 [LOCAL_PHRASE.md](LOCAL_PHRASE.md) 手动安装实验性中英离线模型（Vosk/Argos），没有可用引擎时会明确提示不可用。
@@ -13,7 +19,7 @@ JAY MA 的 AGPL-3.0 开源翻译网关。响应式可安装网页工作台支持
 
 默认 local_only，不将内容自动降级到云服务。仅管理员明确许可时才切换 api_first 和相应 ALLOW_CLOUD_* 开关；原文/音频会发送给所配置的云服务。旧 MyMemory GET 兜底退役。自托管服务可能在另一台可信电脑上，不等于所有数据只留在手机。
 
-## 本轮新增：双向语音翻译
+## 可选：双人语音翻译房（非默认）
 
 两人通过独立私密网页房间交流，可以手动把邀请发给 WhatsApp 联系人。**不是读取个人 WhatsApp 通话，不是 WhatsApp 原生通话同传。**
 
@@ -23,7 +29,7 @@ JAY MA 的 AGPL-3.0 开源翻译网关。响应式可安装网页工作台支持
 | `/live-cloud`（可选） | 双方连续麦克风音频进入独立实时翻译 API，接收流式译音和字幕，不必等完整短句上传。 | 已做无真实 API 费用的本地协议测试；真实付费服务和真机效果未验收。默认关闭、单独计费，需管理员及双方明确同意。 |
 | WhatsApp Business Calling | 官方签名校验、账户隔离、信令与 SDP 结构探针。 | 只有离线可验收的信令骨架；未连接官方媒体、未接听或拨号、未发送 Graph API。 |
 
-### 立即使用本地分句房
+### 可选：使用本地分句房
 
 从项目根目录运行：
 ```sh
@@ -58,6 +64,6 @@ python backend/app.py
 cd backend
 python _test.py
 python _asr_test.py
-python -m unittest -v test_upgrade test_live_rooms test_local_phrase test_realtime_provider test_cloud_live test_wa_calling
+python -m unittest -v test_upgrade test_live_rooms test_local_phrase test_realtime_provider test_cloud_live test_wa_calling test_listen test_language_region
 ```
 合成数据与本地模拟服务测试不是四平台真机验收，更不是翻译质量验收。真实离线引擎基准见 [LOCAL_PHRASE.md](LOCAL_PHRASE.md)；不允许仅凭译文非空就判定准确。生产前须验证实际引擎、双向首次译音延迟、噪声、语义、数字/金额/日期、录音、播放、PWA 安装与 WhatsApp Web 行为。当前不应直接用于真实客户通话。

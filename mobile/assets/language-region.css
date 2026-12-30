@@ -1,0 +1,6 @@
+.language-region-card{padding:12px 14px;margin:12px 0;background:#f4f9f8;border:1px solid #c8e1da;border-radius:12px;color:#244844;overflow-wrap:anywhere;font-size:.94rem}
+.language-region-card h3{margin:0 0 6px;font-size:1rem}
+.language-region-line{margin:9px 0;line-height:1.6}
+.language-region-card small{display:block;margin-top:8px;color:#455e5b;line-height:1.45}
+.language-region-card label{display:block;font-weight:600}
+.language-region-card select{display:block;max-width:100%;width:100%;margin:6px 0}

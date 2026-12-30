@@ -79,3 +79,7 @@ python -m uvicorn wa_calling:app --host 127.0.0.1 --port 8766 --no-access-log
 - [iOS 当前通话麦克风限制](https://developer.apple.com/documentation/avfaudio/avaudiosession/setactive%28_%3Aoptions%3A%29)
 - [Android 音频录制限制](https://developer.android.com/reference/android/media/AudioAttributes)
 - [三星部分设备系统级 WhatsApp 同传](https://www.samsung.com/us/support/answer/ANS10000935/)
+
+### 单人字幕本机媒体实验
+
+实验代码见 [experiments/whatsapp-business-caption](experiments/whatsapp-business-caption/README.zh-CN.md)。两路本机 WebRTC/Opus 音频原样互通，旁路仅将授权来电语音送至字幕提供者；对方无需安装，也不会收到译音，关闭字幕不结束原通话。独立合成媒体测试 6 项通过。**这是本机实验，不连接真实商业号码、不证明真实翻译准确度或同机个人 WhatsApp 通话接入，也不是生产认证。** 必须另行完成官方号码、媒体信令/认证、实际引擎和设备验收后才可部署真实服务。

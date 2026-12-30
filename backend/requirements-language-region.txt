@@ -1,0 +1,2 @@
+# Only needed by authorized E.164 provider adapter; manual code lookup uses bundled map.
+phonenumbers==9.0.46

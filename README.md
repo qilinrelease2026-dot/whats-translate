@@ -1,10 +1,16 @@
 # WhatsTranslate
 
-[简体中文](README.zh-CN.md) · [Cross-platform setup (Chinese)](CROSS_PLATFORM.md) · [Quick guide](GUIDE.html) · [Local phrase engines](LOCAL_PHRASE.md) · [Cloud streaming](REALTIME_TRANSLATION.md) · [WhatsApp Business Calling plan](WHATSAPP_CALLING.md)
+[Single-listener beginner guide (Chinese)](SINGLE_LISTENER.zh-CN.md) · [Language and calling-code notes (Chinese)](LANGUAGE_REGION.md) · [简体中文](README.zh-CN.md) · [Cross-platform setup (Chinese)](CROSS_PLATFORM.md) · [Quick guide](GUIDE.html) · [Local phrase engines](LOCAL_PHRASE.md) · [Cloud streaming](REALTIME_TRANSLATION.md) · [WhatsApp Business Calling plan](WHATSAPP_CALLING.md)
 
 An AGPL-3.0 open-source translation gateway by JAY MA with an installable, responsive web workspace and an optional Chromium extension for WhatsApp Web. It assists with reviewing translations; it never automatically sends messages.
 
-## Start here
+## Default workflow: single-listener call captions
+
+Open the trusted HTTPS gateway at **`/m`**. Choose automatic language detection if supported, or a known source language; select the subtitle language, test a permitted audio input, consent, and start/pause/end. Only your browser displays the transcript and translation; the other person does not install anything or join a room. Manually chosen international calling codes only identify possible numbering-plan regions, never nationality, identity or location.
+
+A normal web page cannot capture the same phone's personal WhatsApp call audio. Use a permitted speaker/microphone setup with another device or an authorized desktop audio input. See the [beginner guide](SINGLE_LISTENER.zh-CN.md) for Android/iPhone system options, desktop, troubleshooting, and deployment. This is an experimental phrase-caption candidate, not verified native call integration or production translation quality.
+
+## Administrator setup
 
 1. Install Python 3.11+ and run `python -m pip install -r backend/requirements.txt` in a virtual environment.
 2. Copy `.env.example` to `backend/.env`. Configure a trusted self-hosted LibreTranslate endpoint, with `TRUST_LIBRETRANSLATE=1`, to translate. For transcription configure `ASR_LOCAL=1` (local model download on first use) or an explicitly trusted self-hosted ASR endpoint. Alternatively, explicitly install the experimental offline Chinese/English Vosk and Argos models described in [LOCAL_PHRASE.md](LOCAL_PHRASE.md). Without a configured engine the app reports that translation/transcription is unavailable.
@@ -13,7 +19,7 @@ An AGPL-3.0 open-source translation gateway by JAY MA with an installable, respo
 
 By default the gateway does not use third-party cloud engines. The operator must explicitly select `api_first` and the respective `ALLOW_CLOUD_TRANSLATION=1` / `ALLOW_CLOUD_ASR=1` to enable configured cloud services. Cloud services receive the text or audio. MyMemory GET fallback was retired. A trusted self-hosted gateway may be on another machine: this does not imply all data stays on the phone.
 
-## Two-person speech translation (new)
+## Optional two-person speech translation rooms
 
 The new translation rooms work independently of WhatsApp. Share a private invitation manually in WhatsApp or another messaging app; both participants open the link in their browser. This release does **not** intercept a personal WhatsApp call or add a native WhatsApp call translator.
 
@@ -64,7 +70,7 @@ The standalone rooms are intended to run on secure modern browsers for iPhone, A
 cd backend
 python _test.py
 python _asr_test.py
-python -m unittest -v test_upgrade test_live_rooms test_local_phrase test_realtime_provider test_cloud_live test_wa_calling
+python -m unittest -v test_upgrade test_live_rooms test_local_phrase test_realtime_provider test_cloud_live test_wa_calling test_listen test_language_region
 ```
 
 Protocol/security tests use synthetic data and do not prove real-device compatibility or model translation quality. Reproduce the optional local model benchmark in [LOCAL_PHRASE.md](LOCAL_PHRASE.md); do not treat a non-empty result as accuracy acceptance. The cloud provider and actual WhatsApp media remain unverified. Validate the actual configured engine, iPhone/Android permission and installation behavior, and Windows/Mac WhatsApp Web manually before production release.

@@ -10,6 +10,7 @@
 """
 import os
 import hmac
+import threading
 from urllib.parse import urlsplit
 import re
 from pathlib import Path
@@ -43,11 +44,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from engines import TranslationRouter
 from asr import ASRRouter, decode_audio
-from live_rooms import build_live_router, MAX_WAV, MAX_JSON
+from language_region import asr_result_language
+from live_rooms import build_live_router, MAX_WAV, MAX_JSON, validate_wav, strict_origin
 from cloud_live import router as cloud_live_router
 from languages import LANGUAGES, BY_CODE, lang_name, guess_lang_by_region
 import phrases
@@ -72,7 +75,7 @@ app.include_router(cloud_live_router)
 MAX_AUDIO = 10 * 1024 * 1024
 MAX_REQUEST = 14 * 1024 * 1024
 TOKEN = os.getenv("GATEWAY_TOKEN", "")
-PROTECTED = {"/api/translate", "/api/detect", "/api/t", "/api/transcribe", "/api/transcribe/upload", "/api/phrases/translate", "/api/live/rooms"}
+PROTECTED = {"/api/translate", "/api/detect", "/api/t", "/api/transcribe", "/api/transcribe/upload", "/api/phrases/translate", "/api/live/rooms", "/api/listen/phrase"}
 class GatewayGuard:
     def __init__(self, app):
         self.app = app
@@ -101,7 +104,7 @@ class GatewayGuard:
                 parts = []
                 async for chunk in request.stream():
                     size += len(chunk)
-                    if size > (MAX_JSON if request.url.path == "/api/live/rooms" else MAX_REQUEST):
+                    if size > (MAX_JSON if request.url.path == "/api/live/rooms" else MAX_WAV if request.url.path == "/api/listen/phrase" else MAX_REQUEST):
                         return await JSONResponse({"detail": "Request too large"}, status_code=413)(scope, receive, send)
                     parts.append(chunk)
                 data = b"".join(parts)
@@ -166,6 +169,74 @@ def health():
             "local_phrase_mt_configured": [f"{source}-{target}"
                 for source, target in [("zh", "en"), ("en", "zh")]
                 if router.local_phrase.supported(source, target)]}
+
+
+# Separate single-listener route: no room, no guest, no outgoing audio, no cloud
+# fallback. Only short canonical WAV clips are accepted from same-origin pages.
+_listen_slots = threading.BoundedSemaphore(2)
+
+
+def _listen_configured(source: str, target: str) -> bool:
+    if asr_router.allow_cloud or router.allow_cloud:
+        return False
+    configured = set(asr_router.configured())
+    if not configured:
+        return False
+    trusted_lt = bool(router.fallback.base) and os.getenv("TRUST_LIBRETRANSLATE") == "1"
+    if not source:
+        # Vosk takes a preselected language and must not be called auto-capable.
+        return bool(configured & {"local", "selfhost"}) and (trusted_lt or any(router.local_phrase.supported(s, target) for s in ("zh", "en") if s != target))
+    # A trusted LibreTranslate may still reject an unsupported pair at runtime.
+    return source == target or router.local_phrase.supported(source, target) or trusted_lt
+
+
+@app.get("/api/listen/status")
+def listen_status(source: str = "en", target: str = "zh"):
+    validate_languages(source, target)
+    return {"configured": _listen_configured(source, target),
+            "gateway_token_required": bool(TOKEN),
+            "cloud_blocked": bool(asr_router.allow_cloud or router.allow_cloud)}
+
+
+def _recognize_listen(wav: bytes, source: str, target: str) -> dict:
+    if not _listen_slots.acquire(blocking=False):
+        raise HTTPException(429, "Interpreter busy")
+    try:
+        if not _listen_configured(source, target):
+            raise HTTPException(503, "Trusted speech/translation unavailable")
+        result = asr_router.transcribe(wav, "phrase.wav", "audio/wav", source)
+        text = result.text
+        metadata = asr_result_language(result, source)
+        speech = metadata.as_json()
+        if not result.ok or not text or result.engine == "demo" or len(text) > 4096:
+            return {"ok": False, "text": "", "translated": "", "translate_ok": False, "speech_language": speech}
+        actual_source = source or (metadata.code if metadata.status == "detected" else None)
+        # Unknown/low-confidence/unsupported languages preserve actual transcript only.
+        if not actual_source or actual_source not in BY_CODE:
+            return {"ok": True, "text": text, "translated": "", "translate_ok": False, "speech_language": speech}
+        if actual_source == target:
+            return {"ok": True, "text": text, "translated": text, "translate_ok": True, "speech_language": speech}
+        if not _listen_configured(actual_source, target):
+            return {"ok": True, "text": text, "translated": "", "translate_ok": False, "speech_language": speech}
+        tr = router.translate(text, actual_source, target)
+        translated = tr.text if tr.ok and tr.text and len(tr.text) <= 8192 else ""
+        return {"ok": True, "text": text, "translated": translated, "translate_ok": bool(translated), "speech_language": speech}
+    finally:
+        _listen_slots.release()
+
+
+@app.post("/api/listen/phrase")
+async def listen_phrase(request: Request, source: str = "en", target: str = "zh"):
+    validate_languages(source, target)
+    if not strict_origin(request.headers, request.url.scheme, request.client.host if request.client else ""):
+        raise HTTPException(403, "Listener origin not allowed")
+    if request.headers.get("content-type", "").split(";")[0] != "audio/wav":
+        raise HTTPException(415, "Expected WAV")
+    try:
+        wav = validate_wav(await request.body())
+    except ValueError:
+        raise HTTPException(400, "Invalid audio")
+    return await run_in_threadpool(_recognize_listen, wav, source, target)
 
 
 @app.get("/api/languages")

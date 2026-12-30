@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import httpx
 
 from local_phrase import LocalVoskEngine
+from language_region import provider_asr_metadata
 
 
 @dataclass
@@ -27,6 +28,8 @@ class ASRResult:
     engine: str
     ok: bool
     error: str = ""
+    reported_language: str | None = None
+    language_confidence: float | None = None
 
 
 class BaseASREngine:
@@ -77,10 +80,12 @@ class OpenAICompatEngine(BaseASREngine):
                 )
             if resp.status_code != 200:
                 return ASRResult("", self.name, False, f"HTTP {resp.status_code}")
-            text = (resp.json().get("text") or "").strip()
+            payload = resp.json()
+            text = (payload.get("text") or "").strip()
             if not text:
                 return ASRResult("", self.name, False, "empty transcript")
-            return ASRResult(text, self.name, True, "")
+            reported, confidence = provider_asr_metadata(payload, lang)
+            return ASRResult(text, self.name, True, "", reported, confidence)
         except Exception as exc:  # 网络/格式错误都当失败，不假装成功
             return ASRResult("", self.name, False, type(exc).__name__)
 
@@ -168,7 +173,8 @@ class LocalWhisperEngine(BaseASREngine):
             text = "".join(s.text for s in segments).strip()
             if not text:
                 return ASRResult("", self.name, False, "empty transcript")
-            return ASRResult(text, self.name, True, "")
+            reported, confidence = provider_asr_metadata({"language": getattr(_info, "language", None), "language_probability": getattr(_info, "language_probability", None)}, lang)
+            return ASRResult(text, self.name, True, "", reported, confidence)
         except ImportError:
             return ASRResult("", self.name, False,
                              "faster-whisper not installed")

@@ -477,7 +477,7 @@ class RoomHub:
                 await self.presence(room)
             try:
                 await ws.close(code=1000 if conn else 1008)
-            except RuntimeError:
+            except (RuntimeError, WebSocketDisconnect):
                 pass
 
 
