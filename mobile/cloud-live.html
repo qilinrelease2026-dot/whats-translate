@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>WhatsTranslate · 云实时同传</title>
+  <link rel="stylesheet" href="/live-cloud/style.css">
+  <script defer src="/live-cloud/client.js"></script>
+</head>
+<body>
+<main>
+  <p><a href="/m">← 返回翻译工具</a></p>
+  <h1>云实时双向语音翻译 / Live interpreter</h1>
+  <p>独立双人同传房间，不是 WhatsApp 个人通话插件。管理员须配置云 API 才能使用。</p>
+  <p>Separate two-person live room, not an integration into personal WhatsApp calls. Requires an administrator-configured API.</p>
+  <section>
+    <label>我想听到的语言 / Listen in
+      <select id="language">
+        <option value="zh">中文 / Chinese</option><option value="en">English / 英语</option>
+        <option value="es">Español</option><option value="pt">Português</option><option value="fr">Français</option>
+        <option value="ja">日本語</option><option value="ru">Русский</option><option value="de">Deutsch</option>
+        <option value="ko">한국어</option><option value="hi">हिन्दी</option><option value="id">Indonesia</option>
+        <option value="vi">Tiếng Việt</option><option value="it">Italiano</option>
+      </select>
+    </label>
+    <label id="adminRow">网关密码（创建者）/ Gateway token (host)
+      <input id="token" type="password" autocomplete="off" maxlength="512">
+    </label>
+    <label><input id="consent" type="checkbox">
+      我同意将本次实时麦克风音频发送到 OpenAI 云同传服务，知悉 API 单独计费，双方均同意方可开始。
+      I consent to streaming my microphone audio to OpenAI for this call, understand separate API billing applies, and agree to start only when both participants consent.
+    </label>
+    <p>建议戴耳机，避免翻译声音被麦克风再次录入。双方请选择不同的目标语言；本页不播放未翻译的原声。数字、名称等重要内容应独立核对。 / Use headphones, select different listening languages, and independently verify critical words and numbers. Original speech is not played.</p>
+    <button id="start" type="button" disabled>创建房间 / Create room</button>
+    <button id="stop" type="button" disabled>停止 / End call</button>
+    <button id="enableMic" type="button" hidden disabled>启用麦克风 / Enable microphone</button>
+    <button id="mute" type="button" disabled>静音 / Mute</button>
+    <output id="status" role="status" aria-live="polite">等待操作 / Ready</output>
+    <label id="inviteRow" hidden>邀请链接 / Invite link
+      <input id="invite" readonly type="text">
+      <button id="copy" type="button">复制 / Copy</button>
+      仅分享给预期通话对象；链接只能加入一次，请勿公开。 / Share only with the intended person; single-use.
+    </label>
+  </section>
+  <section>
+    <h2>实时翻译字幕 / Translated captions</h2>
+    <div id="captions" aria-live="polite"></div>
+  </section>
+</main>
+</body>
+</html>

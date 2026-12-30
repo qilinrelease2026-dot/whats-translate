@@ -13,9 +13,12 @@
 """
 import os
 import base64
+import threading
 from dataclasses import dataclass
 
 import httpx
+
+from local_phrase import LocalVoskEngine
 
 
 @dataclass
@@ -124,16 +127,18 @@ class LocalWhisperEngine(BaseASREngine):
         self.enabled = os.getenv("ASR_LOCAL", "") == "1"
         self.model_name = os.getenv("ASR_LOCAL_MODEL", "tiny")
         self._model = None
+        self._load_lock = threading.Lock()
 
     def available(self) -> bool:
         return self.enabled
 
     def _load(self):
-        if self._model is None:
-            from faster_whisper import WhisperModel
-            self._model = WhisperModel(self.model_name, device="cpu",
-                                       compute_type="int8")
-        return self._model
+        with self._load_lock:
+            if self._model is None:
+                from faster_whisper import WhisperModel
+                self._model = WhisperModel(self.model_name, device="cpu",
+                                           compute_type="int8")
+            return self._model
 
     @staticmethod
     def _decode(audio: bytes):
@@ -181,22 +186,21 @@ class ASRRouter:
             "https://api.openai.com/v1", "gpt-4o-mini-transcribe")
         self.selfhost = OpenAICompatEngine(
             "selfhost", "ASR_BASE_URL", "ASR_KEY", "ASR_MODEL", "", "")
+        self.vosk = LocalVoskEngine()  # optional preinstalled zh/en PCM WAV models
         self.local = LocalWhisperEngine()  # 免费本地，ASR_LOCAL=1 启用
         self.demo = DemoEngine()
-        self.mode = os.getenv("ASR_MODE", "api_first")
+        self.mode = os.getenv("ASR_MODE", "local_only")
+        self.allow_cloud = self.mode == "api_first" and os.getenv("ALLOW_CLOUD_ASR") == "1"
 
     def engines(self):
-        real = [self.groq, self.openai, self.selfhost]
-        order = real if self.mode == "api_first" else [self.selfhost, self.groq, self.openai]
-        # 免费本地引擎放在付费云端之后、demo 之前；未配 key 时它兜底
-        return order + [self.local, self.demo]
+        trusted = [self.selfhost] if os.getenv("TRUST_ASR_SELFHOST") == "1" else []
+        offline = [self.local] + ([self.vosk] if self.vosk.available() else [])
+        real = [self.groq, self.openai, self.selfhost] + offline if self.allow_cloud else offline + trusted
+        return real + ([self.demo] if self.demo.enabled else [])
 
     def configured(self):
         """返回已配置的真实引擎名（不含 demo），供 /api/health 展示。"""
-        names = [e.name for e in (self.groq, self.openai, self.selfhost) if e.available()]
-        if self.local.available():
-            names.append("local")
-        return names
+        return [e.name for e in self.engines() if e.name != "demo" and e.available()]
 
     def transcribe(self, audio: bytes, filename: str = "voice.ogg",
                    mime: str = "audio/ogg", lang: str = "") -> ASRResult:

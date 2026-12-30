@@ -27,7 +27,10 @@
   <input type="text" id="gateway" placeholder="http://127.0.0.1:8765">
   <label>我的语言（译文显示）</label>
   <select id="myLang"></select>
-  <div class="row"><input type="checkbox" id="autoIncoming"><label for="autoIncoming">收到消息自动显示译文</label></div>
+<label>草稿目标语言</label><select id="outLang"></select>
+<label>网关令牌（仅本机扩展存储）</label><input type="password" id="token" autocomplete="off">
+<div class="row"><input type="checkbox" id="autoVoice"><label for="autoVoice">播放语音时自动转写（音频会传给网关）</label></div>
+  <div class="row"><input type="checkbox" id="autoIncoming"><label for="autoIncoming">自动发送收到的消息给网关进行翻译</label></div>
   <button id="save">保存设置</button>
 
   <div class="phrases">

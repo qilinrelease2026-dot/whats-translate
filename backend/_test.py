@@ -52,11 +52,11 @@ old_libre = os.environ.get("LIBRETRANSLATE_URL")
 os.environ.pop("ZHIPUAI_API_KEY", None)
 os.environ.pop("LIBRETRANSLATE_URL", None)
 r = TranslationRouter()
-check(r.mode in ("api_first", "privacy_first"), "默认策略合法")
+check(r.mode in ("api_first", "privacy_first", "local_only"), "默认策略合法")
 # 关闭免费兜底引擎，模拟"什么都没配"的纯降级失败场景
 r.free.enabled = False
 res = r.translate("hello", "en", "zh")
-check(res.text == "hello" and res.ok is False and res.engine == "failed",
+check(res.text == "" and res.ok is False and res.engine == "failed",
       "无引擎时原文返回不假装成功", f"got {res}")
 r.free.enabled = True
 # 模拟主引擎失败、降级成功
@@ -64,18 +64,23 @@ class FakePrimary(GLMEngine):
     def translate(self, t, s, tg): return TranslationResult(t, "glm", False, "HTTP 429")
 class FakeFallback(LibreEngine):
     def translate(self, t, s, tg): return TranslationResult("你好", "libretranslate", True)
+os.environ["TRANSLATE_MODE"]="api_first"
+os.environ["ALLOW_CLOUD_TRANSLATION"]="1"
 r2 = TranslationRouter()
 r2.primary, r2.fallback = FakePrimary(), FakeFallback()
+r2.fallback.base="http://localhost"
 res2 = r2.translate("hello", "en", "zh")
 check(res2.text == "你好" and res2.engine == "libretranslate" and res2.ok,
       "主引擎429自动降级到自托管", f"got {res2}")
 # 隐私优先：自托管优先
 os.environ["TRANSLATE_MODE"] = "privacy_first"
 r3 = TranslationRouter()
-r3.primary, r3.fallback = FakeFallback(), FakePrimary()
+os.environ["TRUST_LIBRETRANSLATE"]="1"
+r3.primary, r3.fallback = FakePrimary(), FakeFallback()
 res3 = r3.translate("hello", "en", "zh")
 check(res3.engine == "libretranslate", "隐私模式自托管优先")
-os.environ["TRANSLATE_MODE"] = "api_first"
+os.environ["TRANSLATE_MODE"] = "local_only"
+os.environ["ALLOW_CLOUD_TRANSLATION"]="0"
 if old_key is not None: os.environ["ZHIPUAI_API_KEY"] = old_key
 if old_libre is not None: os.environ["LIBRETRANSLATE_URL"] = old_libre
 
@@ -83,8 +88,8 @@ print("\n=== D. 语言检测路由（脚本优先，GLM兜底）===")
 r4 = TranslationRouter()
 check(r4.detect("مرحبا") == "ar", "路由检测阿拉伯语")
 check(r4.detect("こんにちは") == "ja", "路由检测日语")
-check(r4.detect("123") == "en", "无法检测默认en")
-check(r4.detect("") == "en", "空文本默认en")
+check(r4.detect("123") == "", "无法检测返回未知")
+check(r4.detect("") == "", "空文本返回未知")
 
 print("\n=== E. 话术库 ===")
 items = phrases.load()

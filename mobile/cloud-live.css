@@ -1,0 +1,12 @@
+:root {color-scheme:light dark; font: 17px/1.5 system-ui,sans-serif; }
+* {box-sizing:border-box;}
+body {margin:0; padding:12px;}
+main {max-width:700px; margin:auto;}
+section {padding:16px; border:1px solid #7a8190; border-radius:12px; margin:16px 0;}
+label {display:block; margin-bottom:12px;}
+input:not([type=checkbox]), select {display:block; width:100%; padding:10px; font:inherit; margin-top:4px;}
+input[type=checkbox] {height:22px; width:22px; vertical-align:middle;}
+button {font:inherit; margin:4px 6px 4px 0; padding:10px; min-height:44px;}
+output {display:block; margin:12px 0; font-weight:bold;}
+#captions {white-space:pre-wrap; overflow-wrap:anywhere; min-height:6rem; max-height:35vh; overflow:auto;}
+[hidden] {display:none!important;}

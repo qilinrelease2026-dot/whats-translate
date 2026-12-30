@@ -7,7 +7,6 @@
 // @match        https://web.whatsapp.com/*
 // @grant        GM_getValue
 // @grant        GM_setValue
-// @grant        unsafeWindow
 // @run-at       document-idle
 // ==/UserScript==
 
@@ -22,7 +21,7 @@
   const DEFAULTS = {
     gateway: "http://127.0.0.1:8765",
     myLang: "zh",
-    autoIncoming: true,
+    autoIncoming: false,
     showSettings: true
   };
   function getCfg(key) {
@@ -32,20 +31,16 @@
         return v === undefined || v === null ? DEFAULTS[key] : v;
       }
     } catch (_) {}
-    try {
-      const raw = localStorage.getItem("wt_" + key);
-      return raw === null ? DEFAULTS[key] : JSON.parse(raw);
-    } catch (_) { return DEFAULTS[key]; }
+    return DEFAULTS[key];
   }
-  function setCfg(key, val) {
-    try { if (typeof GM_setValue === "function") { GM_setValue("wt_" + key, val); return; } } catch (_) {}
-    try { localStorage.setItem("wt_" + key, JSON.stringify(val)); } catch (_) {}
+  function setCfg(key,val){
+    try{if(typeof GM_setValue==="function")GM_setValue("wt_"+key,val);}catch(_){}
   }
 
   const CFG = {
     gateway: getCfg("gateway"),
     myLang: getCfg("myLang"),
-    autoIncoming: !!getCfg("autoIncoming")
+    autoIncoming: false, token:"", outLang:"en"
   };
 
   const state = {
@@ -69,10 +64,12 @@
 
   // ---- 调翻译网关（CORS 已在后端全开，fetch 即可）----
   async function callApi(path, body) {
-    const url = String(CFG.gateway || "").replace(/\/$/, "") + path;
+    const gateway = new URL(CFG.gateway);
+    if(gateway.username||gateway.password||gateway.search||gateway.hash||(gateway.protocol!=="https:"&&!(gateway.protocol==="http:"&&["localhost","127.0.0.1"].includes(gateway.hostname))))throw Error("Invalid gateway");
+    const url=gateway.origin+path;
     const resp = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: "POST", redirect:"error",
+      headers: { "Content-Type": "application/json", ...(CFG.token?{Authorization:"Bearer "+CFG.token}:{}) },
       body: JSON.stringify(body || {})
     });
     if (!resp.ok) throw new Error("HTTP " + resp.status);
@@ -112,6 +109,7 @@
     const raw = (el.innerText || el.textContent || "").trim();
     if (!raw || state.inFlight.has(raw)) return;
     if (state.cache.has(raw)) { showTranslation(el, state.cache.get(raw), ""); return; }
+    const lang=CFG.myLang;
     state.inFlight.add(raw);
     try {
       let src = "";
@@ -124,8 +122,9 @@
       const res = await callApi("/api/translate", {
         text: raw, source: src || "", target: CFG.myLang
       });
+      if(!CFG.autoIncoming||CFG.myLang!==lang||!el.isConnected||(el.innerText||el.textContent||"").trim()!==raw)return;
       if (res && res.ok && res.text && res.text !== raw) {
-        state.cache.set(raw, res.text);
+        if(state.cache.size>=200)state.cache.delete(state.cache.keys().next().value);state.cache.set(raw, res.text);
         showTranslation(el, res.text, src);
       }
     } catch (err) {
@@ -175,9 +174,9 @@
       btn.textContent = "…";
       try {
         const res = await callApi("/api/translate", {
-          text, source: CFG.myLang, target: state.lastTargetLang || "en"
+          text, source: CFG.myLang, target: CFG.outLang
         });
-        if (res && res.ok && res.text) {
+        if (res && res.ok && res.text && input.isConnected && document.querySelector(INPUT_SEL)===input && (input.innerText||"").trim()===text) {
           input.innerText = res.text;
           input.dispatchEvent(new Event("input", { bubbles: true }));
         }
@@ -220,9 +219,12 @@
       }
     });
     panel.querySelector("#wt-save").addEventListener("click", () => {
-      CFG.gateway = panel.querySelector("#wt-gw").value.trim();
+      let gateway;try{gateway=new URL(panel.querySelector("#wt-gw").value.trim());if(gateway.username||gateway.password||gateway.search||gateway.hash||(gateway.protocol!=="https:"&&!(gateway.protocol==="http:"&&["localhost","127.0.0.1"].includes(gateway.hostname))))throw Error();}catch{alert("使用HTTPS或本机HTTP网关");return;}
+      CFG.gateway=gateway.origin;
       CFG.myLang = panel.querySelector("#wt-lang").value;
       CFG.autoIncoming = panel.querySelector("#wt-auto").checked;
+      CFG.token=prompt("网关访问令牌（仅本次会话，不保存在页面；本机无令牌留空）")||"";
+      CFG.outLang=prompt("草稿目标语言代码 (en/zh/es...)","en")||"en";
       setCfg("gateway", CFG.gateway);
       setCfg("myLang", CFG.myLang);
       setCfg("autoIncoming", CFG.autoIncoming);

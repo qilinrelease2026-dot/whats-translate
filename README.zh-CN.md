@@ -1,133 +1,63 @@
 # WhatsTranslate 外贸多语言翻译助手
 
-[English](README.md)
+[English](README.md) · [跨平台安装与迁移](CROSS_PLATFORM.md) · [快速指南](GUIDE.html) · [离线短语模型](LOCAL_PHRASE.md) · [云实时译音](REALTIME_TRANSLATION.md) · [WhatsApp Business 官方接入](WHATSAPP_CALLING.md)
 
-开源的外贸多语言翻译网关 + WhatsApp Web 浏览器插件 + 手机端单按钮「听译」页。
-
-> 📖 **[完整使用指南 & 怎么赚钱（电脑端 / 手机端 / 安卓 / 苹果 / 语音 / 变现）](GUIDE.html)** — 单页、中英切换、手机友好。
-
-> **它是什么**：帮卖家看懂、写对客户语言的**翻译工具**。
-> **它不是**：机器人、不是非官方 WhatsApp 客户端，不登录任何账号、不自动发消息、不模拟人工、不绕平台规则——发送永远由真人确认。
-
-## 为什么做
-
-做外贸的老卡在同一堵墙上：客户用西语、阿语、葡语、俄语来问，团队没人看得懂。这个项目拆掉这堵墙，且不需要买 Meta 商业 API、不碰灰色"协议号"。
-
-做法参考了市面上成熟的开源项目（chat-translator-for-whatsapp、WATransChat 这类浏览器插件，以及 LibreTranslate 这类自托管引擎），但把**翻译层做成与平台无关的独立服务**——插件、手机、任何第三方都能调。
-
-## 架构
-
-```
-           你的浏览器                  你的手机
-        (WhatsApp Web)            (单按钮听译页 /m)
-              │                           │
-        Chrome 插件                  通知自动化
-              │                           │
-              └──────── HTTP ─────────────┘
-                             │
-                   翻译网关（FastAPI）
-                  /api/translate /api/detect
-                  /api/languages /api/phrases
-                             │
-             ┌───────────────┴────────────────┐
-             │                                │
-     主引擎：智谱 GLM                  降级：LibreTranslate
-     （25+ 外贸语种，质量高）          （自托管/公共实例，冷门语种+隐私兜底）
-```
-
-- **语种是数据不是硬编码**：`backend/languages.py` 里 33 种语言，加一行全链路自动支持。
-- **主引擎 + 自动降级**：主流语种走 GLM；主引擎失败/限流自动切自托管 LibreTranslate；`TRANSLATE_MODE=privacy_first` 可反过来（隐私优先）。
-- **没引擎不装懂**：两个引擎都不可用时返回原文 + `ok=false`，绝不假装翻译成功。
-
-## 组成部分
-
-| 目录 | 作用 |
-|---|---|
-| `backend/` | FastAPI 翻译网关、可插拔引擎、语种表、话术库、语音转写路由 |
-| `extension/` | Manifest V3 Chrome/Edge 插件：收到的消息下方显示译文，语音条下方显示转写原文+译文；"译→发"按钮翻译草稿（仍由你点发送） |
-| `extension/demo.html` | 本地演示页：仿真 WhatsApp，无需登录即可预览文字与语音翻译 |
-| `userscript/` | 油猴脚本：同样功能覆盖 Firefox / Safari / Opera / Chrome / Edge（[说明](userscript/README.zh-CN.md)） |
-| `mobile/` | 手机端：刻意做成极简的单按钮听译页(`/m`，无文字输入框)，加安卓通知翻译/语音半自动配置([ANDROID.md](mobile/ANDROID.md))与苹果快捷指令([IOS.md](mobile/IOS.md)) |
-| `desktop/` | 桌面全方案：独立窗口、Windows 官方客户端注入、各系统指南（[desktop/README.zh-CN.md](desktop/README.zh-CN.md)） |
+JAY MA 的 AGPL-3.0 开源翻译网关。响应式可安装网页工作台支持手动文字双向翻译、录音/音频上传和译文复制；桌面 Chromium 扩展可选辅助 WhatsApp Web。永不自动发消息，发送前由用户审查确认。
 
 ## 快速开始
 
-```bash
+1. 安装 Python 3.11 或更高版本，在虚拟环境执行 `python -m pip install -r backend/requirements.txt`。
+2. 将 `.env.example` 复制到 `backend/.env`。文字翻译：配置可信自托管 LibreTranslate 地址及 `TRUST_LIBRETRANSLATE=1`。音频：配置 `ASR_LOCAL=1`（首次须下载模型）或明确可信自托管 ASR。也可按 [LOCAL_PHRASE.md](LOCAL_PHRASE.md) 手动安装实验性中英离线模型（Vosk/Argos），没有可用引擎时会明确提示不可用。
+3. 执行 `python backend/app.py`，打开 `http://127.0.0.1:8765/m`。
+4. 跨设备使用时，应部署 HTTPS 网关并设置强随机 `GATEWAY_TOKEN`，用户在可信网页或扩展设置内输入。禁止公开匿名网关或在聊天中分享密钥。
+
+默认 local_only，不将内容自动降级到云服务。仅管理员明确许可时才切换 api_first 和相应 ALLOW_CLOUD_* 开关；原文/音频会发送给所配置的云服务。旧 MyMemory GET 兜底退役。自托管服务可能在另一台可信电脑上，不等于所有数据只留在手机。
+
+## 本轮新增：双向语音翻译
+
+两人通过独立私密网页房间交流，可以手动把邀请发给 WhatsApp 联系人。**不是读取个人 WhatsApp 通话，不是 WhatsApp 原生通话同传。**
+
+| 入口 | 能力 | 当前状态 |
+| --- | --- | --- |
+| /m → 双向分句语音翻译（`/mobile-assets/live.html`） | 双方短句识别、双向翻译、字幕、对方浏览器本地译音播放。 | 双端路由及安全测试通过；实验离线模型已实际测试，但识别准确度与等待时间未达到生产级。不是逐词同传。 |
+| `/live-cloud`（可选） | 双方连续麦克风音频进入独立实时翻译 API，接收流式译音和字幕，不必等完整短句上传。 | 已做无真实 API 费用的本地协议测试；真实付费服务和真机效果未验收。默认关闭、单独计费，需管理员及双方明确同意。 |
+| WhatsApp Business Calling | 官方签名校验、账户隔离、信令与 SDP 结构探针。 | 只有离线可验收的信令骨架；未连接官方媒体、未接听或拨号、未发送 Graph API。 |
+
+### 立即使用本地分句房
+
+从项目根目录运行：
+```sh
+python -m pip install -r backend/requirements.txt
+# 将 .env.example 复制到 backend/.env，配置可信引擎
+python backend/app.py
+```
+
+- 若想试验完全自托管的中英路径，安装 `backend/requirements-local.txt`，按 [离线模型安装](LOCAL_PHRASE.md) 下载并手动配置模型。也可配置 faster-whisper 或可信自托管 ASR，以及可信 LibreTranslate；保留 `ASR_MODE=local_only`、`TRANSLATE_MODE=local_only`。分句房禁止普通云引擎降级。
+- 浏览器打开 `http://127.0.0.1:8765/m`，进入双向分句房，选择双方语言、创建房间并手动复制邀请给对方。对方无需管理员网关令牌。两人都连接后各自允许并开启麦克风，短句自动翻译，浏览器安装匹配的本地语音才播放译音，否则看字幕。建议耳机、页面保持前台。结束时停止麦克风或退出房间，邀请对本角色最长有效两小时，不公开分享。
+- 不同设备连接必须经可信 HTTPS/WSS 网关：设置强随机 `GATEWAY_TOKEN`、精确 `LIVE_PUBLIC_ORIGIN=https://你的域名`（真实域名、无路径和末尾斜线）；单一后端进程。若同机 TLS 反代，设置 `HOST=127.0.0.1` 与 `TRUST_LOOPBACK_PROXY=1`，后端端口不得对公网开放，反代必须覆盖 Forwarded 头并保留 Host。参见 [HTTPS 设置与反代示例](REALTIME_TRANSLATION.md#https-终止的两种方式)。
+- 真正连续流式译音另按 [REALTIME_TRANSLATION.md](REALTIME_TRANSLATION.md) 配置独立 API 与预算，完成双方知情同意；不自动复用旧密钥或付费服务。接真实商务 WhatsApp 通话还需要 [Meta 官方媒体桥接](WHATSAPP_CALLING.md)，个人通话无此接入方式。
+
+以下是四端预期使用方式，生产前需真机验收：
+
+| 平台 | 使用方式 |
+| --- | --- |
+| iPhone | Safari 打开 /m，分享 → 添加至主屏幕 |
+| Android | Chrome 打开 /m，菜单 → 安装或添加至主屏幕 |
+| Windows / Mac | 现代浏览器打开 /m；可选安装 PWA；浏览器权限不支持录音时可用文件上传 |
+| 桌面 WhatsApp Web | Chromium 扩展解压加载；配置可信网关、令牌、目标语种；自动翻译收到消息/播放语音为 opt-in |
+| 其他桌面浏览器 | 可选支持的用户脚本管理器；参考用户脚本文档 |
+
+不访问手机 WhatsApp 原生聊天，不使用原生桌面调试端口注入；手机将原文复制到工作台，确认译文后手动粘贴发送。
+
+## 迁移与验收
+
+旧 GET /api/t 退役，以避免原文进入日志/URL。自动化改用 POST JSON，检查状态码及 ok；音频检查 translate_ok、demo。详细参数与隐私说明见 [CROSS_PLATFORM.md](CROSS_PLATFORM.md) 和 [English API guide](README.md)。
+
+本地回归：
+```sh
 cd backend
-pip install -r requirements.txt
-cp ../.env.example .env      # 填 ZHIPUAI_API_KEY，可选填 LIBRETRANSLATE_URL
-python app.py                # http://127.0.0.1:8765
+python _test.py
+python _asr_test.py
+python -m unittest -v test_upgrade test_live_rooms test_local_phrase test_realtime_provider test_cloud_live test_wa_calling
 ```
-
-`/docs` 看接口文档；`/m` 是纯语音听译页：点一下开始录，再点一下出中文。
-
-**Chrome 插件**：`chrome://extensions` → 开发者模式 → 加载已解压的扩展 → 选 `extension/` 目录 → 在弹窗里设网关地址。
-
-**手机**：浏览器插件插不进 WhatsApp 原生 App，所以手机端走系统自动化，不再靠复制粘贴：
-
-- **安卓（自动）**：用免费的 MacroDroid 宏监听 WhatsApp 通知，调网关翻译后直接弹译文通知——不用打开 App、不用复制。完整步骤见 [mobile/ANDROID.md](mobile/ANDROID.md)。
-- **苹果**：iOS 27+ 可用"收到通知"自动化自动弹译文通知；旧系统用快捷指令翻译复制/分享的文本。全自动受 iOS 系统限制，见 [mobile/IOS.md](mobile/IOS.md)。
-- **手机语音**：`/m` 现在就是一整个大按钮的听译页（没有文字框、没有菜单）——播放客户语音时点一下录、再点一下出结果，或选语音文件；返回转写原文 + 中文译文（走 `/api/transcribe`）。线上网关已启用免费本地引擎（`asr: ["local"]`），开箱可用。
-- **安卓语音半自动**：把语音条另存到 `Download/WTVoice`，免费的 MacroDroid 定时宏自动上传 `POST /api/transcribe/upload` 并弹中文译文通知。见 [mobile/ANDROID.md](mobile/ANDROID.md)。
-- **写消息**：`/m` 不做文字翻译；电脑端用「译→发」，手机端在自动化/快捷指令里把 `/api/t` 的 `to=zh` 改成 `to=en/es/ru/ar/pt`，复制纯文本结果粘到 WhatsApp。
-
-文字自动化用一行式端点 `GET /api/t?text=...&to=zh`；语音用 `POST /api/transcribe` 或 `POST /api/transcribe/upload`。
-
-### 语音条转写（可选）
-
-语音条会在气泡下方显示"转写原文 + 译文"。有两种转写方式，任选其一，都免费：
-
-**方案零 — 本地免费（推荐先用这个）**：不要 key、不花钱、数据不出本机。装一次后启用：
-
-```bash
-pip install faster-whisper av
-# .env 中：
-ASR_LOCAL=1
-# ASR_LOCAL_MODEL=tiny   # tiny/base/small/medium：越大越准、越慢
-```
-模型（`tiny` 约 75MB）首次自动下载，CPU 即可运行。
-
-**或用 OpenAI 兼容云端接口**：不锁死任何一家，可配多个、按顺序自动降级；本地免费引擎排在云端之后、演示引擎之前兜底：
-
-```bash
-# 方案一 — Groq（免费层约 8 小时音频/天，延迟最低）
-GROQ_API_KEY=your_key
-# 方案二 — OpenAI
-OPENAI_API_KEY=your_key
-# 方案三 — 自托管 faster-whisper / 任何 OpenAI 兼容服务
-ASR_BASE_URL=http://127.0.0.1:8000/v1
-ASR_KEY=your_key
-ASR_MODEL=large-v3-turbo
-
-# ASR_MODE=api_first       # groq -> openai -> 自托管（默认）
-# ASR_MODE=privacy_first   # 自托管优先，数据敏感场景
-```
-
-音频取自 WhatsApp Web 已交给浏览器的解密后 `blob:` URL，插件不碰端到端加密、不调非官方接口。**没配任何转写服务**时，语音条显示"请改用文字或转人工"，绝不编造假转写。另外：Whisper 自带的 `translate` 只出英文（`turbo` 还不支持翻译），所以本项目固定走 **转写出原文 → 用同一套翻译引擎译目标语言**。
-
-**本地演示（免登录、免 key）**：用 `ASR_DEMO=1` 启动网关，打开 `/extension/demo.html`，点语音条的播放键即可。演示转写会明确标注"演示"，不与真实识别混淆。
-
-## 接口
-
-- `POST /api/translate` — `{text, source?, target}` → `{text, engine, ok, source, target}`
-- `POST /api/detect` — `{text}` → `{code, name}`
-- `GET /api/t?text=...&to=zh&source?` — 一行式翻译，返回**纯文本**译文（供手机自动化/快捷指令调用）
-- `POST /api/transcribe` — 语音转写+翻译：`{audio(base64), mime?, filename?, source?, target?, translate?}` → `{ok, engine, text, translated, source, target, demo}`；没配转写服务时返回 `ok=false`，绝不假装听懂
-- `POST /api/transcribe/upload` — multipart 字段 `file`（或直接传原始音频 body）；query 可带 `source?`、`target?`、`translate?`、`plain=1` → `{ok, text, translated, result_text, source, target, engine}`；给 MacroDroid/Tasker 用，`result_text` 是通知可直接显示的纯文本
-- `GET /api/languages` — 全部支持语种
-- `GET /api/region-lang/{region}` — 按国家码离线猜语种
-- `GET /api/phrases` — 内置外贸话术库
-- `POST /api/phrases/translate` — 翻译一条话术
-
-## 合规
-
-- 不登录任何通讯平台、不用非官方 API、不自动发消息。
-- 插件只做"显示译文/转写 + 填入输入框"，发送由真人确认。
-- 语音取自浏览器已解密的 blob URL，不绕过端到端加密、不用非官方客户端。
-- 文本只发往**你自己配置的引擎**；要数据不出机器就自托管 LibreTranslate / faster-whisper。
-- 机器输出一律标注（AI 译文 / AI 转写），演示模式标注"演示"，绝不冒充人工。
-- 不提供绕过风控、群发、模拟人工的能力。
-
-## 协议与作者
-
-GNU AGPL-3.0 · JAY MA · majiaao@kylinmake.cn
+合成数据与本地模拟服务测试不是四平台真机验收，更不是翻译质量验收。真实离线引擎基准见 [LOCAL_PHRASE.md](LOCAL_PHRASE.md)；不允许仅凭译文非空就判定准确。生产前须验证实际引擎、双向首次译音延迟、噪声、语义、数字/金额/日期、录音、播放、PWA 安装与 WhatsApp Web 行为。当前不应直接用于真实客户通话。

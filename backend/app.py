@@ -9,6 +9,8 @@
 翻译文本只发往用户自己配置的引擎（GLM / 自托管 LibreTranslate）。
 """
 import os
+import hmac
+from urllib.parse import urlsplit
 import re
 from pathlib import Path
 from typing import Optional
@@ -38,12 +40,15 @@ _load_dotenv()
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from engines import TranslationRouter
 from asr import ASRRouter, decode_audio
+from live_rooms import build_live_router, MAX_WAV, MAX_JSON
+from cloud_live import router as cloud_live_router
 from languages import LANGUAGES, BY_CODE, lang_name, guess_lang_by_region
 import phrases
 
@@ -52,29 +57,95 @@ app = FastAPI(title="WhatsTranslate Gateway", version="0.1.0")
 # 插件从本地文件加载（file://）或自建服务器调用，需放开 CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[x.strip() for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip() and x.strip() not in {"*", "null"}],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 router = TranslationRouter()
 asr_router = ASRRouter()
+app.include_router(build_live_router(lambda: asr_router, lambda: router))
+app.include_router(cloud_live_router)
+
+
+# Bounded request body before JSON parsing; no remote processing without a token.
+MAX_AUDIO = 10 * 1024 * 1024
+MAX_REQUEST = 14 * 1024 * 1024
+TOKEN = os.getenv("GATEWAY_TOKEN", "")
+PROTECTED = {"/api/translate", "/api/detect", "/api/t", "/api/transcribe", "/api/transcribe/upload", "/api/phrases/translate", "/api/live/rooms"}
+class GatewayGuard:
+    def __init__(self, app):
+        self.app = app
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        request = Request(scope, receive)
+        if request.url.path in PROTECTED and request.method != "OPTIONS":
+            if TOKEN:
+                expected = "Bearer " + TOKEN
+                if not hmac.compare_digest(request.headers.get("authorization", "").encode("utf-8"), expected.encode("utf-8")):
+                    return await JSONResponse({"detail": "Gateway authorization required"}, status_code=401)(scope, receive, send)
+            else:
+                denied = (os.getenv("PORT") or os.getenv("HOST", "127.0.0.1") not in {"127.0.0.1","localhost","::1"}
+                    or request.client is None or request.client.host not in {"127.0.0.1", "::1"})
+                try:
+                    host = urlsplit("//" + request.headers.get("host", "")).hostname
+                except ValueError:
+                    host = None
+                origin = request.headers.get("origin")
+                allowed_origins = {x.strip() for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip() and x.strip() not in {"*", "null"}}
+                if denied or host not in {"127.0.0.1","localhost","::1"} or (origin is not None and origin != str(request.base_url).rstrip("/") and origin not in allowed_origins):
+                    return await JSONResponse({"detail":"Set GATEWAY_TOKEN for remote or cross-origin use"}, status_code=403)(scope, receive, send)
+            if request.method == "POST":
+                size = 0
+                parts = []
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > (MAX_JSON if request.url.path == "/api/live/rooms" else MAX_REQUEST):
+                        return await JSONResponse({"detail": "Request too large"}, status_code=413)(scope, receive, send)
+                    parts.append(chunk)
+                data = b"".join(parts)
+                original_receive = receive
+                async def replay():
+                    nonlocal data
+                    if data is None:
+                        return await original_receive()
+                    payload, data = data, None
+                    return {"type": "http.request", "body": payload, "more_body": False}
+                receive = replay
+        async def no_cache(message):
+            if request.url.path.startswith("/api/") and message["type"] == "http.response.start":
+                message["headers"].append((b"cache-control", b"no-store"))
+            await send(message)
+        return await self.app(scope, receive, no_cache)
+
+app.add_middleware(GatewayGuard)
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    return JSONResponse({"detail":"Invalid or oversized request fields"}, status_code=422)
+
+
+
+def validate_languages(source, target):
+    if target not in BY_CODE or (source and source not in BY_CODE):
+        raise HTTPException(400, "Unsupported source or target language")
 
 
 class TranslateIn(BaseModel):
-    text: str
+    text: str = Field(max_length=10000)
     source: str = ""
     target: str = "en"
 
 
 class PhraseIn(BaseModel):
-    text: str
+    text: str = Field(max_length=10000)
     source: str = "zh"
     target: str = "en"
 
 
 class TranscribeIn(BaseModel):
-    audio: str              # base64 编码的音频（插件 fetch blob 后转 base64）
+    audio: str = Field(max_length=14 * 1024 * 1024)              # base64 编码的音频（插件 fetch blob 后转 base64）
     mime: str = "audio/ogg"
     filename: str = "voice.ogg"
     source: str = ""        # 已知源语言可传，留空则自动检测
@@ -85,11 +156,16 @@ class TranscribeIn(BaseModel):
 @app.get("/api/health")
 def health():
     return {"ok": True, "mode": router.mode,
-            "glm": bool(router.primary.api_key),
-            "libre": bool(router.fallback.base),
+            "glm": router.allow_cloud and bool(router.primary.api_key),
+            "libre": bool(router.fallback.base) and (router.allow_cloud or os.getenv("TRUST_LIBRETRANSLATE") == "1"),
+            "cloud_translation_allowed": router.allow_cloud,
+            "cloud_asr_allowed": asr_router.allow_cloud,
             "free": router.free.enabled,
             "asr": asr_router.configured(),
-            "asr_demo": asr_router.demo.enabled}
+            "asr_demo": asr_router.demo.enabled,
+            "local_phrase_mt_configured": [f"{source}-{target}"
+                for source, target in [("zh", "en"), ("en", "zh")]
+                if router.local_phrase.supported(source, target)]}
 
 
 @app.get("/api/languages")
@@ -105,13 +181,12 @@ def translate(body: TranslateIn):
     text = (body.text or "").strip()
     if not text:
         return {"text": "", "engine": "noop", "ok": False}
-    if body.target not in BY_CODE:
-        raise HTTPException(400, f"不支持的目标语言: {body.target}")
-    source = body.source or router.detect(text)
+    validate_languages(body.source, body.target)
+    source = body.source
     if source not in BY_CODE:
         source = ""
     result = router.translate(text, source, body.target)
-    return {"text": result.text, "engine": result.engine,
+    return {"text": result.text if result.ok else "", "engine": result.engine,
             "ok": result.ok, "source": source, "target": body.target,
             "error": result.error}
 
@@ -123,23 +198,15 @@ def detect(body: TranslateIn):
 
 
 @app.get("/api/t")
-def translate_simple(text: str = "", to: str = "zh", source: str = ""):
-    """极简翻译端点：手机自动化/快捷指令一行 URL 调用，纯文本返回译文。
+def translate_legacy():
+    return PlainTextResponse("Use POST /api/t; do not place private text in URLs", status_code=410)
 
-    例：GET /api/t?text=Where+is+my+order&to=zh  ->  "我的订单在哪里"
-    只返回译文纯文本，方便通知朗读、快捷指令、MacroDroid 等直接取值。
-    """
-    text = (text or "").strip()
-    if not text:
-        return PlainTextResponse("", status_code=400)
-    target = to or "zh"
-    if target not in BY_CODE:
-        target = "zh"
-    src = source or router.detect(text)
-    if src not in BY_CODE:
-        src = ""
-    result = router.translate(text, src, target)
-    return PlainTextResponse(result.text)
+@app.post("/api/t")
+def translate_simple(body: TranslateIn):
+    data = translate(body)
+    if not data["ok"]:
+        return PlainTextResponse("Translation unavailable", status_code=503)
+    return PlainTextResponse(data["text"])
 
 
 @app.post("/api/transcribe")
@@ -149,7 +216,10 @@ def transcribe(body: TranscribeIn):
     合规：没有配置任何转写服务时 ok=False，原文返回空，绝不让界面显示假译文。
     演示模式（ASR_DEMO=1）会用 engine="demo" 标注，避免与真实识别混淆。
     """
+    validate_languages(body.source, body.target)
     audio = decode_audio(body.audio)
+    if len(audio) > MAX_AUDIO:
+        raise HTTPException(413, "Audio exceeds 10 MB")
     if not audio:
         return {"ok": False, "error": "invalid audio", "engine": "noop",
                 "text": "", "translated": "", "source": "", "target": body.target}
@@ -163,14 +233,14 @@ def transcribe(body: TranscribeIn):
                 "hint": "语音转写暂不可用，请改用文字或转人工"}
 
     original = result.text
-    source = body.source or router.detect(original)
+    source = body.source
     if source not in BY_CODE:
         source = ""
 
     translated, translate_engine, translate_ok = "", "noop", False
-    if body.translate and source != body.target and body.target in BY_CODE:
+    if body.translate and result.engine != "demo":
         tr = router.translate(original, source, body.target)
-        translated, translate_engine, translate_ok = tr.text, tr.engine, tr.ok
+        translated, translate_engine, translate_ok = tr.text if tr.ok and result.engine != "demo" else "", tr.engine, tr.ok and result.engine != "demo"
 
     return {"ok": True, "engine": result.engine, "text": original,
             "translated": translated, "translate_engine": translate_engine,
@@ -218,7 +288,7 @@ def _parse_multipart(body: bytes, content_type: str):
 def _upload_response(data: dict, plain: bool):
     """plain=1 返回纯文本（通知/Show Notification 直接取用），否则返回 JSON。"""
     if plain:
-        return PlainTextResponse(data.get("result_text") or data.get("error") or "")
+        return PlainTextResponse(data.get("result_text") or data.get("error") or "", status_code=200 if data.get("ok") and data.get("result_text") else 503)
     return JSONResponse(data)
 
 
@@ -253,8 +323,11 @@ async def transcribe_upload(request: Request, source: str = "", target: str = "z
         audio = raw
         mime = mime or ctype.split(";")[0].strip() or "audio/ogg"
 
+    validate_languages(source, target)
     empty = {"text": "", "translated": "", "result_text": "",
              "source": source, "target": target}
+    if len(audio) > MAX_AUDIO:
+        raise HTTPException(413, "Audio exceeds 10 MB")
     if not audio:
         return _upload_response({"ok": False, "error": "empty audio", **empty}, plain)
 
@@ -266,15 +339,17 @@ async def transcribe_upload(request: Request, source: str = "", target: str = "z
              "hint": "语音转写暂不可用，请改用文字或转人工"}, plain)
 
     original = result.text
-    src = source or router.detect(original)
+    src = source
     if src not in BY_CODE:
         src = ""
     translated = ""
-    if translate and src != target and target in BY_CODE:
-        translated = router.translate(original, src, target).text
+    translate_ok = False
+    if translate and result.engine != "demo":
+        tr = router.translate(original, src, target)
+        translated, translate_ok = tr.text if tr.ok else "", tr.ok
     return _upload_response(
         {"ok": True, "engine": result.engine, "text": original,
-         "translated": translated, "result_text": translated or original,
+         "translated": translated, "translate_ok": translate_ok, "result_text": (translated if translate_ok else "") if translate else (original if result.engine != "demo" else ""),
          "source": src, "target": target, "demo": result.engine == "demo"}, plain)
 
 
@@ -291,6 +366,7 @@ def get_phrases():
 
 @app.post("/api/phrases/translate")
 def translate_phrase(body: PhraseIn):
+    validate_languages(body.source, body.target)
     text = (body.text or "").strip()
     if not text:
         return {"text": "", "ok": False}
@@ -302,7 +378,7 @@ def translate_phrase(body: PhraseIn):
         return f"WTVAR{len(slots)-1}END"
     shielded = re.sub(r"\{\{[^{}]{1,40}\}\}", _stash, text)
     result = router.translate(shielded, body.source, body.target)
-    restored = result.text
+    restored = result.text if result.ok else ""
     for i, original in enumerate(slots):
         restored = restored.replace(f"WTVAR{i}END", original)
     return {"text": restored, "engine": result.engine, "ok": result.ok}
@@ -337,6 +413,12 @@ def pwa_manifest():
     return FileResponse(path, media_type="application/manifest+json")
 
 
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(Path(__file__).resolve().parent.parent / "mobile" / "sw.js", media_type="application/javascript", headers={"Service-Worker-Allowed": "/", "Cache-Control":"no-cache"})
+
+app.mount("/mobile-assets", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "mobile" / "assets")), name="mobile-assets")
+
 # 插件文件暴露出来，根页宣传的 /extension/manifest.json 才真实可用
 _EXT_DIR = Path(__file__).resolve().parent.parent / "extension"
 if _EXT_DIR.exists():
@@ -348,4 +430,11 @@ if __name__ == "__main__":
     # 本地直接运行（无 PORT）时仍绑 127.0.0.1，避免把服务暴露到局域网。
     _in_container = bool(os.getenv("PORT"))
     _host = os.getenv("HOST") or ("0.0.0.0" if _in_container else "127.0.0.1")
-    uvicorn.run(app, host=_host, port=int(os.getenv("PORT", "8765")))
+    # Opt-in only for an operator-controlled TLS reverse proxy connected on
+    # loopback. Do not trust forged forwarded headers on a public bind.
+    _trust_proxy = os.getenv("TRUST_LOOPBACK_PROXY") == "1"
+    if _trust_proxy and _host not in {"127.0.0.1", "::1"}:
+        raise SystemExit("TRUST_LOOPBACK_PROXY requires a loopback HOST")
+    uvicorn.run(app, host=_host, port=int(os.getenv("PORT", "8765")),
+                proxy_headers=_trust_proxy, forwarded_allow_ips="127.0.0.1,::1",
+                access_log=False, ws_max_size=MAX_WAV, ws_max_queue=4)

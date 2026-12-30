@@ -1,0 +1,25 @@
+:root{color-scheme:light}
+.back{margin-left:auto;color:#104e4b;font-weight:700;text-align:right}
+.live-card{background:white;border:1px solid #d7e5e3;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 4px 12px #104e4b0a}
+.small{font-size:.9rem;color:#4b6261}
+.live-langs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.live-card button{margin-top:9px;overflow-wrap:anywhere}
+.live-card h2{margin:0}
+.room-info{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.room-info button{margin-top:0}
+.badge{border-radius:999px;padding:6px 12px;background:#dfedeb;color:#104e4b;font-weight:650}
+.indicator{font-weight:700;color:#4b6261}
+.indicator.active{color:#a72f20}
+.danger{background:#a72f20}
+.check{display:flex;align-items:flex-start;gap:8px;font-size:.95rem}
+.check input{width:20px;height:20px;accent-color:#104e4b;flex-shrink:0}
+#entry-status,#room-status,#voice-status{overflow-wrap:anywhere}
+#captions{display:grid;gap:12px;max-height:65vh;overflow:auto}
+.caption{padding:12px;border:1px solid #d7e5e3;border-radius:10px;background:#f9fdfc;overflow-wrap:anywhere}
+.caption.outgoing{border-color:#d9dce2;background:#f2f4f7}
+.caption small{display:block;color:#4b6261}
+.caption p{margin:4px 0}
+.caption p.translated{font-size:1.04rem;font-weight:700}
+hr{border:0;border-top:1px solid #d7e5e3;margin:20px 0}
+[hidden]{display:none!important}
+@media(max-width:460px){header{flex-wrap:wrap}.back{margin-left:0}main{padding-inline:12px}.live-langs{grid-template-columns:1fr}.live-card{padding:14px}.actions button{flex:1 1 120px}}

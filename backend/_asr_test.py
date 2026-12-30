@@ -20,7 +20,7 @@ def check(cond, name, detail=""):
 def fresh_asr(**env):
     """用指定环境变量重新加载 asr 模块，拿到干净的 router。"""
     for k in ("ASR_DEMO", "ASR_MODE", "GROQ_API_KEY", "OPENAI_API_KEY",
-              "ASR_KEY", "ASR_LOCAL", "ASR_LOCAL_MODEL"):
+              "ASR_KEY", "ASR_LOCAL", "ASR_LOCAL_MODEL", "ALLOW_CLOUD_ASR", "TRUST_ASR_SELFHOST"):
         os.environ.pop(k, None)
     os.environ.update(env)
     import sys
@@ -53,23 +53,23 @@ check(not res.ok and res.text == "", "无服务时 ok=False 且原文为空", f"
 check("no ASR engine" in res.error, "错误信息说明无引擎", f"got {res.error}")
 
 print("\n=== D. 后端优先级顺序 ===")
-m = fresh_asr(ASR_MODE="api_first")
+m = fresh_asr(ASR_MODE="api_first", ALLOW_CLOUD_ASR="1")
 r = m.ASRRouter()
 names = [e.name for e in r.engines()]
-check(names == ["groq", "openai", "selfhost", "local", "demo"],
+check(names == ["groq", "openai", "selfhost", "local"],
       "api_first 顺序正确", f"got {names}")
-m = fresh_asr(ASR_MODE="privacy_first")
+m = fresh_asr(ASR_MODE="privacy_first", TRUST_ASR_SELFHOST="1")
 r = m.ASRRouter()
 names = [e.name for e in r.engines()]
-check(names == ["selfhost", "groq", "openai", "local", "demo"],
+check(names == ["local", "selfhost"],
       "privacy_first 自托管优先", f"got {names}")
 
 print("\n=== E. 配置了 key 的引擎 available ===")
-m = fresh_asr(GROQ_API_KEY="gk", ASR_MODEL="whisper-large-v3-turbo")
+m = fresh_asr(GROQ_API_KEY="gk", ASR_MODEL="whisper-large-v3-turbo", ASR_MODE="api_first", ALLOW_CLOUD_ASR="1")
 r = m.ASRRouter()
 check(r.groq.available(), "Groq 引擎有 base+key+model 时可用")
 check(r.configured() == ["groq"], "configured 列出 groq", f"got {r.configured()}")
-m = fresh_asr(ASR_BASE_URL="http://127.0.0.1:8000/v1", ASR_KEY="sk", ASR_MODEL="large-v3")
+m = fresh_asr(ASR_BASE_URL="http://127.0.0.1:8000/v1", ASR_KEY="sk", ASR_MODEL="large-v3", TRUST_ASR_SELFHOST="1")
 r = m.ASRRouter()
 check(r.selfhost.available(), "自托管引擎可用")
 check(r.configured() == ["selfhost"], "configured 列出 selfhost", f"got {r.configured()}")
@@ -87,7 +87,7 @@ check(res.text == "t" and res.engine == "eng" and res.ok and res.error == "",
       "ASRResult 字段正确")
 
 print("\n=== H. 本地免费引擎（无需 key）===")
-m = fresh_asr(ASR_LOCAL="1")
+m = fresh_asr(ASR_LOCAL="1", ASR_DEMO="1")
 r = m.ASRRouter()
 check(r.local.available(), "ASR_LOCAL=1 时本地引擎可用")
 check(r.configured() == ["local"], "configured 列出 local", f"got {r.configured()}")

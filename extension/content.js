@@ -13,7 +13,9 @@
   const CFG = {
     gateway: "http://127.0.0.1:8765",
     myLang: "zh",
-    autoIncoming: true,
+    autoIncoming: false,
+    autoVoice: false,
+    outLang: "en",
     showOriginal: true,
     keywordTrigger: false
   };
@@ -50,20 +52,15 @@
 
   function loadCfg() {
     try {
-      chrome.storage.sync.get(CFG, (c) => { Object.assign(CFG, c || {}); });
+      chrome.storage.sync.get(CFG, (c) => { clearCaches(); Object.assign(CFG, c || {}); });
     } catch (_) { /* file:// 下可能无 storage，用默认 */ }
   }
 
   // 调翻译网关（主 API + 自托管降级由后端负责，插件不关心）
-  async function callApi(path, body) {
-    const url = CFG.gateway.replace(/\/$/, "") + path;
-    const resp = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body || {})
-    });
-    if (!resp.ok) throw new Error("HTTP " + resp.status);
-    return resp.json();
+  async function callApi(path, body, kind="manual") {
+    const result = await chrome.runtime.sendMessage({type:"wt:api",path,body,kind,expectedGateway:CFG.gateway,expectedLang:CFG.myLang});
+    if (!result || result.error) throw Error(result?.error || "Gateway unavailable");
+    return result.data;
   }
 
   // ------- 稳定消息键：WA 的 [data-id]，DOM 重建也不变 -------
@@ -84,24 +81,14 @@
     return !!(root && root.getAttribute && root.getAttribute("data-wt-done") === dataId && dataId);
   }
 
-  // ------- 译文持久化（localStorage，失败静默，不影响显示链路）-------
-  function persistTx(dataId, text) {
-    if (!dataId) return;
-    try {
-      localStorage.setItem(TX_PREFIX + dataId, JSON.stringify({ t: text, ts: Date.now() }));
-    } catch (_) { /* 隐私模式 / 存储满：降级为内存缓存即可 */ }
-  }
-
-  function readTx(dataId) {
-    if (!dataId) return null;
-    try {
-      const s = localStorage.getItem(TX_PREFIX + dataId);
-      if (!s) return null;
-      const o = JSON.parse(s);
-      return o && typeof o.t === "string" ? o : null;
-    } catch (_) { return null; }
-  }
-
+  // View-only session cache; remove only obsolete extension-owned storage entries.
+  const messageCache = new Map(), voiceCache = new Map();
+  try { for (let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&(k.startsWith(TX_PREFIX)||k.startsWith(VOICE_PREFIX)))localStorage.removeItem(k);} } catch(_) {}
+  function cacheKey(id){return CFG.myLang+":"+id;}
+  function boundedPut(map,key,value){if(map.size>=200)map.delete(map.keys().next().value);map.set(key,value);}
+  function persistTx(dataId,text){if(dataId)boundedPut(messageCache,cacheKey(dataId),{t:text});}
+  function readTx(dataId){return messageCache.get(cacheKey(dataId))||null;}
+  function clearCaches(){state.cache.clear();messageCache.clear();voiceCache.clear();state.voiceUrls.clear();document.querySelectorAll(".wt-translation,.wt-voice-translation,.wt-voice-pending").forEach(n=>n.remove());document.querySelectorAll("[data-wt-done]").forEach(n=>n.removeAttribute("data-wt-done"));}
   // 在同一父节点（[data-id] 容器）内找/清译文 box，检查点与挂载点一致，避免串消息。
   function directBox(root, cls, dataId) {
     if (!root || !root.children) return null;
@@ -141,7 +128,7 @@
   async function handleMessage(el) {
     const root = messageRoot(el);
     const dataId = dataIdOf(root);
-    if (!dataId) return;
+    if (!dataId || !CFG.autoIncoming) return;
     if (isDone(root, dataId)) return;
     if (state.pendingIds.has(dataId)) return;
     if ((state.retryAfter.get(dataId) || 0) > Date.now()) return;
@@ -171,23 +158,26 @@
     state.pendingIds.add(dataId);
     state.inFlight.add(raw);
     state.active++;
+    const lang=CFG.myLang, gateway=CFG.gateway;
     try {
       // 先检测语言（后端：脚本快判 + GLM 细分）
       let src = "";
       try {
-        const d = await callApi("/api/detect", { text: raw });
+        const d = await callApi("/api/detect", { text: raw }, "incoming");
         src = d && d.code;
       } catch (_) { /* 检测失败不阻断翻译 */ }
 
       // 已经是卖家自己语言就不翻（标记完成，避免反复检测）
+      if (!CFG.autoIncoming || lang !== CFG.myLang || gateway!==CFG.gateway || dataIdOf(root)!==dataId || !el.isConnected || (el.innerText||el.textContent||"").trim()!==raw) return;
       if (src === CFG.myLang) { markDone(root, dataId); return; }
       if (src) state.lastTargetLang = src;   // 记住对方语言，供输入框反向翻译
 
       const res = await callApi("/api/translate", {
         text: raw, source: src || "", target: CFG.myLang
-      });
+      }, "incoming");
+      if (!CFG.autoIncoming || lang !== CFG.myLang || gateway!==CFG.gateway || dataIdOf(root)!==dataId || !el.isConnected || (el.innerText||el.textContent||"").trim()!==raw) return;
       if (res && res.ok && res.text && res.text !== raw) {
-        state.cache.set(raw, res.text);
+        boundedPut(state.cache, raw, res.text);
         persistTx(dataId, res.text);
         showTranslation(root, dataId, res.text);
         markDone(root, dataId);
@@ -248,9 +238,9 @@
       if (!text) return;
       try {
         const res = await callApi("/api/translate", {
-          text, source: CFG.myLang, target: state.lastTargetLang || "en"
+          text, source: CFG.myLang, target: CFG.outLang || "en"
         });
-        if (res && res.ok && res.text) {
+        if (res && res.ok && res.text && input.isConnected && document.querySelector(INPUT_SEL)===input && (input.innerText||"").trim()===text) {
           // 只替换输入框内容，不点发送——用户自己核对后发送
           input.innerText = res.text;
           input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -278,8 +268,8 @@
       const sel = (window.getSelection() || "").toString().trim();
       if (!sel) return reply && reply({ ok: false, text: "" });
       callApi("/api/translate", { text: sel, source: "", target: CFG.myLang })
-        .then((r) => reply && reply({ ok: !!(r && r.ok), text: r?.text || sel }))
-        .catch(() => reply && reply({ ok: false, text: sel }));
+        .then((r) => reply && reply({ ok: !!(r && r.ok), text: r?.ok ? r.text : "" }))
+        .catch(() => reply && reply({ ok: false, text: "" }));
       return true; // 异步回复
     }
   });
@@ -297,22 +287,8 @@
     return null;
   }
 
-  function persistVoice(dataId, o) {
-    if (!dataId) return;
-    try {
-      localStorage.setItem(VOICE_PREFIX + dataId, JSON.stringify(Object.assign({}, o, { ts: Date.now() })));
-    } catch (_) {}
-  }
-
-  function readVoice(dataId) {
-    if (!dataId) return null;
-    try {
-      const s = localStorage.getItem(VOICE_PREFIX + dataId);
-      if (!s) return null;
-      const o = JSON.parse(s);
-      return o && typeof o === "object" ? o : null;
-    } catch (_) { return null; }
-  }
+  function persistVoice(id,value){if(id)boundedPut(voiceCache,cacheKey(id),value);}
+  function readVoice(id){return voiceCache.get(cacheKey(id))||null;}
 
   function clearPending(root) {
     const scope = root || document;
@@ -366,23 +342,26 @@
   // 把 blob URL 的音频 fetch 成 base64（不解码、不改音频，直接送网关）
   async function blobToBase64(url) {
     const resp = await fetch(url);
-    const buf = await resp.arrayBuffer();
+    const blob = await resp.blob(); if(blob.size>10*1024*1024 || !blob.type.startsWith("audio/")) throw Error("Invalid audio");
+    const buf = await blob.arrayBuffer();
     let binary = "";
     const bytes = new Uint8Array(buf);
     const CHUNK = 0x8000;
     for (let i = 0; i < bytes.length; i += CHUNK) {
       binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
     }
-    return btoa(binary);
+    const ext=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":blob.type.includes("webm")?"webm":blob.type.includes("mpeg")?"mp3":"wav";
+    return {base64:btoa(binary),mime:blob.type,filename:"voice."+ext};
   }
 
   // 处理一条语音：命中缓存直接显示；否则 fetch -> base64 -> /api/transcribe -> 挂原文+译文
   async function handleVoice(url) {
-    if (!url || state.voiceUrls.has(url)) return;
+    if (!CFG.autoVoice || !url?.startsWith("blob:"+location.origin+"/") || state.voiceUrls.has(url)) return;
     const audio = findAudioByUrl(url);
     if (!audio) return;
     const root = messageRoot(audio);
     const dataId = dataIdOf(root);
+    if(!dataId || !audio.isConnected) return; const lang=CFG.myLang, gateway=CFG.gateway;
 
     // 1) 同一条语音已从缓存转写过：直接恢复，不重复请求
     if (dataId) {
@@ -412,22 +391,24 @@
     }
 
     try {
-      const b64 = await blobToBase64(url);
+      const blob = await blobToBase64(url);
+      if(!CFG.autoVoice||lang!==CFG.myLang||gateway!==CFG.gateway||dataIdOf(root)!==dataId||!audio.isConnected)return;
       const res = await callApi("/api/transcribe", {
-        audio: b64,
-        mime: "audio/ogg",
-        filename: "voice.ogg",
+        audio: blob.base64,
+        mime: blob.mime,
+        filename: blob.filename,
         source: "",
         target: CFG.myLang,
         translate: true
-      });
+      }, "voice");
       clearPending(root);
+      if(!CFG.autoVoice||lang!==CFG.myLang||dataIdOf(root)!==dataId||!audio.isConnected) return;
       const payload = {
         original: res.text || "",
-        translated: res.translated || "",
+        translated: res.translate_ok && !res.demo ? res.translated || "" : "",
         engine: res.engine || "",
         source: res.source || "",
-        ok: !!res.ok
+        ok: !!res.ok && !res.demo
       };
       persistVoice(dataId, payload);
       showVoiceResult(root, dataId, payload.original, payload.translated,
@@ -437,20 +418,14 @@
       }
     } catch (err) {
       clearPending(root);
-      persistVoice(dataId, { original: "", translated: "", engine: "error", source: "", ok: false });
+      state.voiceUrls.delete(url); audio.removeAttribute("data-wt-voice-done");
       showVoiceResult(root, dataId, "", "", "error", "", false);
       console.debug("[WhatsTranslate] voice transcribe failed:", err.message);
     }
   }
 
-  // 监听主世界 inject.js 转来的 blob URL
-  window.addEventListener("message", (ev) => {
-    if (ev.source !== window) return;
-    const data = ev.data;
-    if (!data || data.__wt_voice_url__ !== true || !data.url) return;
-    // blob URL 有时晚于 audio 元素挂载，稍等再找
-    setTimeout(() => handleVoice(data.url), 60);
-  });
+  // Only actual playback, never page postMessage hooks.
+  document.addEventListener("play",e=>{if(e.target instanceof HTMLAudioElement && CFG.autoVoice)handleVoice(e.target.currentSrc||e.target.src);},true);
 
   loadCfg();
   observe();

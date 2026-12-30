@@ -1,0 +1,2 @@
+# Optional dedicated server-side live speech translation transport.
+websockets>=15,<17

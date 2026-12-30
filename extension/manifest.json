@@ -3,25 +3,29 @@
   "name": "WhatsTranslate - 外贸多语言助手",
   "version": "0.1.0",
   "description": "WhatsApp Web 双向翻译与外贸话术助手。不登录、不自动发消息、不模拟人工，只辅助翻译显示。",
-  "permissions": ["storage", "activeTab"],
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
   "host_permissions": [
     "https://web.whatsapp.com/*",
     "http://localhost:*/*",
-    "http://127.0.0.1:*/*",
-    "https://*/*"
+    "http://127.0.0.1:*/*"
   ],
-  "background": { "service_worker": "background.js" },
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://web.whatsapp.com/*"],
-      "js": ["inject.js"],
-      "run_at": "document_start",
-      "world": "MAIN"
-    },
-    {
-      "matches": ["https://web.whatsapp.com/*"],
-      "js": ["content.js"],
-      "css": ["style.css"],
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "style.css"
+      ],
       "run_at": "document_idle"
     }
   ],
@@ -29,5 +33,8 @@
     "default_popup": "popup.html",
     "default_title": "WhatsTranslate 设置"
   },
-  "icons": {}
+  "icons": {},
+  "optional_host_permissions": [
+    "https://*/*"
+  ]
 }

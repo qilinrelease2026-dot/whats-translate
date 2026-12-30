@@ -1,0 +1,4 @@
+# Optional only: install to use pre-downloaded local Vosk/Argos phrase models.
+vosk>=0.3.45,<0.4
+ctranslate2>=4,<5
+sentencepiece>=0.2,<0.3

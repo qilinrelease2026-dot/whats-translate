@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#104e4b">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="/mobile-assets/app.css">
+<link rel="stylesheet" href="/mobile-assets/live.css">
+<title>WhatsTranslate · 双向语音同传房间</title>
+</head>
+<body><main>
+<header><img src="/mobile-assets/icon-192.png" alt="" width="48" height="48"><div><h1>双向语音同传</h1><p>WhatsTranslate · 私密房间</p></div><a class="back" href="/m">返回工作台</a></header>
+<section class="notice">
+<strong>独立译音房间 · 非 WhatsApp 通话接入 / Independent interpreting room</strong>
+<p>双方各自打开这个网页，讲话后按短语自动识别、翻译并播放对方语言的语音。不是个人 WhatsApp 通话内的实时音频截取。识别、翻译、播放存在延迟，请轮流短句发言，建议佩戴耳机。</p>
+<p class="small">Both people open the room in a browser. Speak in short phrases and wait for the translated voice. This does not intercept WhatsApp calls.</p>
+<p class="small">开始麦克风后，音频会发送到本站管理员配置的识别和翻译引擎；请确认引擎和房间参与者可信。网页不会自动读取其他 App，不会自动发消息。不要转发邀请给陌生人。</p>
+<p class="small">Audio is sent to this gateway's configured recognition and translation engines only after you enable the microphone. Share the private invitation only with a trusted participant.</p>
+</section>
+<section id="start-card" class="live-card">
+<h2>01 · 创建或加入房间 / Create or join</h2>
+<div id="create-form">
+<div class="live-langs"><label for="your-lang">我说 / I speak<select id="your-lang"><option value="zh">中文 · Chinese</option><option value="en">English · 英语</option></select></label><label for="partner-lang">对方 / Peer speaks<select id="partner-lang"><option value="en">English · 英语</option><option value="zh">中文 · Chinese</option></select></label></div>
+<label for="gateway-token">网关令牌 / Gateway token（如需 / if required）</label><input id="gateway-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="管理员提供 / Provided by administrator">
+<button id="create-room" type="button">创建房间 / Create room</button>
+<hr>
+</div>
+<label for="invite-input">房间邀请 / Invitation</label>
+<p class="small">粘贴别人发给你的邀请链接；加入时不自动开启麦克风。 / Paste your invite. The microphone remains off until you explicitly start it.</p>
+<input id="invite-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴邀请链接 / Paste invite">
+<button id="join-room" class="secondary" type="button">加入房间 / Join room</button>
+<p id="entry-status" role="status" aria-live="polite"></p>
+</section>
+<section id="room-card" class="live-card" hidden>
+<h2>02 · 同传房间 / Live room</h2>
+<div class="room-info"><span class="badge" id="room-state">连接中… / Connecting</span><span id="language-state"></span></div>
+<div id="invite-panel" hidden><label for="invite-output">邀请另一人 / Invite a partner</label><div class="actions"><button id="copy-invite" class="secondary" type="button">复制邀请 / Copy invite</button><button id="show-invite" class="secondary" type="button">显示邀请 / Show invite</button></div><input id="invite-output" type="password" readonly hidden aria-label="房间邀请链接" autocomplete="off" spellcheck="false"></div>
+<p id="room-status" role="status" aria-live="polite"></p>
+<p id="mic-state" class="indicator" role="status">麦克风已关闭 / Mic off</p>
+<div class="actions"><button id="start-mic" type="button" disabled>开启麦克风 / Start mic</button><button id="stop-mic" class="secondary" type="button" disabled>关闭麦克风 / Stop mic</button><button id="leave-room" class="danger" type="button">退出 / Leave</button></div>
+<label class="check"><input type="checkbox" id="auto-speak" checked>自动播放译音 / Automatically play incoming translations</label>
+<label class="check"><input type="checkbox" id="echo-pause" checked>播放译音时暂停收音（防回声） / Pause capture during translated playback (echo protection)</label>
+<p class="small">语音播放仅选择设备本地语音；无对应语音时显示字幕，请在系统安装该语言语音。若浏览器阻止自动播放，点击字幕旁的播放按钮。 / Playback uses on-device voices only. If unavailable or blocked, captions remain available; install the voice or tap Play.</p>
+<p id="voice-status" role="status" class="small"></p>
+</section>
+<section id="caption-card" class="live-card" hidden>
+<div class="room-info"><h2>03 · 双语字幕 / Live captions</h2><button id="clear-captions" class="secondary" type="button">清空 / Clear</button></div>
+<p class="small">仅保留最近的 40 条字幕在本页内存中；离开房间清空。 / Up to 40 recent captions in this page's memory; cleared on leaving.</p>
+<div id="captions" role="log" aria-live="polite" aria-label="实时字幕"></div>
+<p id="no-captions">等待语音… / Waiting for speech…</p>
+</section>
+<footer><p>iPhone、Android、Windows、Mac：打开 HTTPS 网关网页（本地测试可用 localhost），允许麦克风并保持页面打开。手机退到后台或锁屏可能停止收音。 / Keep this HTTPS page open and unlocked while using the interpreter. Localhost works for local testing.</p></footer>
+</main>
+<script src="/mobile-assets/live.js" defer></script>
+</body></html>

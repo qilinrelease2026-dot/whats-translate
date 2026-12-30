@@ -1,133 +1,72 @@
 # WhatsTranslate
 
-[简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md) · [Cross-platform setup (Chinese)](CROSS_PLATFORM.md) · [Quick guide](GUIDE.html) · [Local phrase engines](LOCAL_PHRASE.md) · [Cloud streaming](REALTIME_TRANSLATION.md) · [WhatsApp Business Calling plan](WHATSAPP_CALLING.md)
 
-An open-source multilingual translation gateway for cross-border trade — with a Chrome extension for WhatsApp Web and a one-tap voice translation page for phones.
+An AGPL-3.0 open-source translation gateway by JAY MA with an installable, responsive web workspace and an optional Chromium extension for WhatsApp Web. It assists with reviewing translations; it never automatically sends messages.
 
-> 📖 **[Full usage guide & how to monetize (desktop / mobile / Android / iOS / voice / revenue)](GUIDE.html)** — single page, EN/中文 toggle, mobile-friendly.
+## Start here
 
-> **What it is:** a translation **tool** that helps sellers read and write in the customer's language.
-> **What it is NOT:** a bot, an unofficial WhatsApp client, or anything that logs in, auto-sends messages, impersonates a human, or bypasses platform rules. The human always reviews and presses send.
+1. Install Python 3.11+ and run `python -m pip install -r backend/requirements.txt` in a virtual environment.
+2. Copy `.env.example` to `backend/.env`. Configure a trusted self-hosted LibreTranslate endpoint, with `TRUST_LIBRETRANSLATE=1`, to translate. For transcription configure `ASR_LOCAL=1` (local model download on first use) or an explicitly trusted self-hosted ASR endpoint. Alternatively, explicitly install the experimental offline Chinese/English Vosk and Argos models described in [LOCAL_PHRASE.md](LOCAL_PHRASE.md). Without a configured engine the app reports that translation/transcription is unavailable.
+3. Run `python backend/app.py` and open `http://127.0.0.1:8765/m`.
+4. For access from another device, deploy the gateway behind HTTPS using a strong random `GATEWAY_TOKEN` and give the user the trusted URL and token. Never expose an anonymous gateway or send credentials in a chat.
 
-## Why
+By default the gateway does not use third-party cloud engines. The operator must explicitly select `api_first` and the respective `ALLOW_CLOUD_TRANSLATION=1` / `ALLOW_CLOUD_ASR=1` to enable configured cloud services. Cloud services receive the text or audio. MyMemory GET fallback was retired. A trusted self-hosted gateway may be on another machine: this does not imply all data stays on the phone.
 
-Sellers doing foreign trade keep hitting the same wall: the customer writes in Spanish, Arabic, Portuguese or Russian, and nobody on the team reads it. This project removes that wall without asking anyone to buy a Meta Business API account or install a shady "unofficial API".
+## Two-person speech translation (new)
 
-It follows the approach used by mature open-source projects in this space (Chrome extensions like chat-translator-for-whatsapp / WATransChat, and self-hosted engines like LibreTranslate), but keeps the translation layer **independent of any platform** — the gateway is a plain HTTP service usable by an extension, a phone, or any other client.
+The new translation rooms work independently of WhatsApp. Share a private invitation manually in WhatsApp or another messaging app; both participants open the link in their browser. This release does **not** intercept a personal WhatsApp call or add a native WhatsApp call translator.
 
-## Architecture
+| Entry | What it does | Current evidence |
+| --- | --- | --- |
+| `/m` → **Phrase room** (`/mobile-assets/live.html`) | Both microphones submit short independent PCM WAV phrases. The server recognizes and translates them; the recipient sees subtitles and hears a matching **local** browser speech voice when installed. | Two-way routing, authorization, limits, cancellation and isolation tested. Optional offline models were benchmarked, but recognition quality and speed did not meet production acceptance. |
+| `/live-cloud` | Optional true streaming audio-to-translated-audio and subtitles through a dedicated OpenAI realtime translation API. No need to wait for a whole phrase upload. | Local WebSocket protocol/fixture tests; actual paid provider quality/latency and physical devices not verified. Disabled by default, separately billed API, explicit operator and both-participant consent required. |
+| WhatsApp Business Calling | Separate, default-off official webhook/signalling probe; signature, tenant and SDP structure checks. | **No actual media bridge, call answer, or Graph API network call.** A legitimate business test number, authorization and full WebRTC/SIP media implementation are required. |
 
-```
-            your browser                 your phone
-        (WhatsApp Web)             (one-tap voice page /m)
-               │                              │
-     Chrome extension              notification automation
-               │                              │
-               └──────── HTTP ────────────────┘
-                              │
-                    Translation Gateway (FastAPI)
-                     /api/translate  /api/detect
-                     /api/languages  /api/phrases
-                              │
-              ┌───────────────┴────────────────┐
-              │                                │
-     Primary: GLM API                 Fallback: LibreTranslate
-     (25+ trade languages,            (self-hosted / public instance,
-      high quality)                   low-resource languages + privacy)
+### Start a local phrase room
+
+From the repository root:
+```sh
+python -m pip install -r backend/requirements.txt
+# Copy .env.example to backend/.env and configure a local/trusted engine.
+python backend/app.py
 ```
 
-- **Language list is data, not hard-coded.** 33 languages in `backend/languages.py`; add a row and everything picks it up.
-- **Primary + fallback routing:** GLM for mainstream trade languages; on failure/limit, automatically falls back to a self-hosted LibreTranslate. `TRANSLATE_MODE=privacy_first` flips the order for privacy-sensitive use.
-- **No engine → no lie:** if neither engine is available, it returns the original text with `ok=false` — never pretends the translation succeeded.
+For an experimental fully self-hosted Chinese ↔ English setup, install `backend/requirements-local.txt` and preinstall both language models as documented in [LOCAL_PHRASE.md](LOCAL_PHRASE.md). Alternatively configure the existing faster-whisper / trusted self-hosted ASR and trusted LibreTranslate. Keep `ASR_MODE=local_only` and `TRANSLATE_MODE=local_only`; private phrase rooms refuse ordinary cloud engine fallback. The browser speaks only a voice marked local; otherwise read subtitles.
 
-## Components
+Open `http://127.0.0.1:8765/m`, select the phrase room, choose each participant's language, create and manually copy the invitation. The guest needs only the room invitation, not the administrator gateway token. Wait for both people to connect, then each grants microphone permission and starts speaking; stop the microphone/leave when finished. Use headphones and keep the page in the foreground. Room tokens are sensitive and remain valid for their role for up to two hours; do not post them publicly. This is automatic phrase-level speech translation, not word-level simultaneous interpretation.
 
-| Path | What it does |
-|---|---|
-| `backend/` | FastAPI translation gateway, pluggable engines, language table, phrase library, and voice transcription router |
-| `extension/` | Manifest V3 Chrome/Edge extension for WhatsApp Web: incoming messages get an inline translation, voice notes get an inline transcript + translation, and a "译→发" button translates your draft (you still press send) |
-| `extension/demo.html` | Local demo page that simulates WhatsApp Web to preview text and voice translation without logging in |
-| `userscript/` | Tampermonkey userscript — the same features on Firefox / Safari / Opera / Chrome / Edge ([guide](userscript/README.md)) |
-| `mobile/` | Phone support: a deliberately minimal one-button voice-translation page (`/m`), plus real setup guides for Android notification translation + semi-auto voice ([ANDROID.md](mobile/ANDROID.md)) and iOS Shortcuts ([IOS.md](mobile/IOS.md)) |
-| `desktop/` | Every desktop setup covered: standalone window, Windows official-app injection, and OS guides ([desktop/README.md](desktop/README.md)) |
+For different devices, deploy behind trusted HTTPS/WSS: set a strong random `GATEWAY_TOKEN`, exact `LIVE_PUBLIC_ORIGIN=https://your-domain.example` (no path or trailing slash), keep one backend worker and use WebSocket message limits. In a same-host TLS reverse-proxy deployment set `HOST=127.0.0.1` and `TRUST_LOOPBACK_PROXY=1`, keep the backend port inaccessible externally and ensure the proxy overwrites forwarded headers and preserves Host. See [TLS proxy setup](REALTIME_TRANSLATION.md#https-终止的两种方式). For true streaming, separately follow [REALTIME_TRANSLATION.md](REALTIME_TRANSLATION.md), including API billing and consent; for Meta integration see [WHATSAPP_CALLING.md](WHATSAPP_CALLING.md).
 
-## Quick start
+## Platforms
 
-```bash
+| Platform | Recommended |
+| --- | --- |
+| iPhone | Safari /m; Share → Add to Home Screen; audio file upload alternative |
+| Android | Chrome /m; browser menu → Install/Add to Home Screen |
+| Windows / Mac | /m in a modern browser, optional PWA install |
+| Desktop WhatsApp Web | Chromium unpacked extension; manually configure trusted gateway, token and target language. Incoming translation and playback transcription are opt-in. |
+| Other desktop browsers | Optional supported userscript manager: read [the userscript instructions](userscript/README.md), configure exact CORS origin and gateway token. |
+
+The standalone rooms are intended to run on secure modern browsers for iPhone, Android, Windows and Mac; actual device microphone, speech synthesis and installation behavior must be tested. No native WhatsApp integration is claimed for mobile or desktop; the old native debug-port injector has been retired. On mobile, copy/paste a message into the workspace, then copy the reviewed translation back to the messaging app.
+
+## API migration
+
+- POST `/api/translate`, JSON: `{"text":"Hello", "source":"en", "target":"zh"}`. Inspect `ok` before using the returned text.
+- POST `/api/t` with the same body for a plain-text translation. Legacy GET is retired to avoid exposing private text in URLs; migrate shortcuts/automation.
+- POST `/api/transcribe` with base64 audio, MIME type, filename and languages, or multipart/binary POST `/api/transcribe/upload`. Observe `translate_ok`, `ok`, and `demo`; never treat a transcript or example as a successful translation. Maximum audio size 10 MB; text maximum 10,000 characters.
+- For protected endpoints on a remote gateway send `Authorization: Bearer <gateway-token>`. APIs use no-store. The application entry point disables access logging. If using uvicorn CLI use --no-access-log; configure reverse proxies not to log queries or request bodies. Never store secrets in URL query parameters.
+- Phone PWA caches only its static shell; translating while offline requires a reachable local gateway. No conversation text or credentials are placed in the service-worker cache.
+
+## Verify
+
+```sh
 cd backend
-pip install -r requirements.txt
-cp ../.env.example .env      # fill ZHIPUAI_API_KEY, optionally LIBRETRANSLATE_URL
-python app.py                # http://127.0.0.1:8765
+python _test.py
+python _asr_test.py
+python -m unittest -v test_upgrade test_live_rooms test_local_phrase test_realtime_provider test_cloud_live test_wa_calling
 ```
 
-Open `/docs` for the interactive API reference. `/m` is the voice-only "listen & translate" page (tap once to record, tap again to get Chinese).
+Protocol/security tests use synthetic data and do not prove real-device compatibility or model translation quality. Reproduce the optional local model benchmark in [LOCAL_PHRASE.md](LOCAL_PHRASE.md); do not treat a non-empty result as accuracy acceptance. The cloud provider and actual WhatsApp media remain unverified. Validate the actual configured engine, iPhone/Android permission and installation behavior, and Windows/Mac WhatsApp Web manually before production release.
 
-**Chrome extension:** open `chrome://extensions` → Developer mode → "Load unpacked" → select the `extension/` folder → set the gateway address in the popup.
-
-**Phone:** a browser extension cannot inject into WhatsApp's native app, so phone support uses OS-level automation instead of copy-paste:
-
-- **Android (auto):** a free MacroDroid macro watches WhatsApp notifications, calls the gateway, and pops the translation as a notification — no opening the app, no copy-paste. Full steps: [mobile/ANDROID.md](mobile/ANDROID.md).
-- **iOS:** on iOS 27+, a "notification received" automation pops a translated notification automatically; on older iOS a Shortcut translates copied/shared text. Fully automatic is limited by iOS — see [mobile/IOS.md](mobile/IOS.md).
-- **Voice on phone:** the `/m` PWA page is one big button — record while the customer's voice note plays (or pick an audio file) and it returns the transcript + Chinese translation via `/api/transcribe`. The hosted gateway has the free local engine enabled (`asr: ["local"]`), so it works out of the box.
-- **Android semi-auto voice:** save/forward a voice note into `Download/WTVoice`; a free MacroDroid timer macro uploads it to `POST /api/transcribe/upload` and pops a Chinese notification. See [mobile/ANDROID.md](mobile/ANDROID.md).
-
-Text automation uses the one-line `GET /api/t?text=...&to=zh` endpoint (change `to` to write in the customer's language). Voice uses `POST /api/transcribe` or `POST /api/transcribe/upload`.
-
-### Voice note transcription (optional)
-
-Voice notes are shown as an inline transcript + translation under the bubble. Two ways to transcribe — pick either, both free:
-
-**Option 0 — local, completely free (recommended to start).** No API key, no cost, data never leaves your machine. Install once, then enable:
-
-```bash
-pip install faster-whisper av
-# in .env:
-ASR_LOCAL=1
-# ASR_LOCAL_MODEL=tiny   # tiny/base/small/medium: bigger = more accurate but slower
-```
-The model (~75MB for `tiny`) downloads automatically on first run and runs on CPU.
-
-**Or use an OpenAI-compatible cloud endpoint.** Configure one (or more) in `.env`; they are tried in order and fall back on failure. Local free engine is tried after cloud engines, before the demo engine:
-
-```bash
-# Option 1 — Groq (free tier: ~8h audio/day, lowest latency)
-GROQ_API_KEY=your_key
-# Option 2 — OpenAI
-OPENAI_API_KEY=your_key
-# Option 3 — self-hosted faster-whisper / any OpenAI-compatible server
-ASR_BASE_URL=http://127.0.0.1:8000/v1
-ASR_KEY=your_key
-ASR_MODEL=large-v3-turbo
-
-# ASR_MODE=api_first           # groq -> openai -> selfhost (default)
-# ASR_MODE=privacy_first       # selfhost first, for data-sensitive use
-```
-
-Audio is fetched from the already-decrypted `blob:` URL that WhatsApp Web hands to the browser — the extension never touches end-to-end encryption, never calls unofficial APIs. With **no** transcription service configured, a voice note shows "please send text or hand off to a human" instead of a fake transcript. Quality check matters: Whisper's built-in `translate` only outputs English (and `turbo` doesn't translate), so this project always does **ASR → source text → the same translation engine**, never Whisper translate.
-
-**Local demo (no login, no API key needed):** start the gateway with `ASR_DEMO=1`, open `/extension/demo.html`, and click a voice-note play button. The demo transcription is explicitly labelled "demo" and is never mixed with real recognition.
-
-## API
-
-- `POST /api/translate` — `{text, source?, target}` → `{text, engine, ok, source, target}`
-- `POST /api/detect` — `{text}` → `{code, name}`
-- `GET /api/t?text=...&to=zh&source?` — one-line translate returning **plain text** (for phone automation / Shortcuts)
-- `POST /api/transcribe` — voice note → transcript + translation. `{audio (base64), mime?, filename?, source?, target?, translate?}` → `{ok, engine, text, translated, source, target, demo}`. With no transcription service configured it returns `ok=false` and never fakes understanding.
-- `POST /api/transcribe/upload` — multipart file upload (`file`) or raw audio body; query `source?`, `target?`, `translate?`, `plain=1` → `{ok, text, translated, result_text, source, target, engine}`. Built for MacroDroid/Tasker; `result_text` is the plain notification text.
-- `GET /api/languages` — all supported languages
-- `GET /api/region-lang/{region}` — guess language from a country code (offline lookup)
-- `GET /api/phrases` — built-in trade phrase library
-- `POST /api/phrases/translate` — translate a phrase
-
-## Compliance
-
-- No login to any messaging platform, no unofficial API, no automated sending.
-- The extension only *displays* translations/transcripts and inserts text into the input box — a human reviews and sends.
-- Voice notes are read from the browser's already-decrypted blob URL; no decryption bypass, no unofficial client.
-- Translation and transcription text is sent only to the engines **you** configure. Self-host LibreTranslate / faster-whisper if you need data to stay on your own machine.
-- Machine output is always labelled (AI translation / AI transcript); the demo mode is labelled "demo". Never impersonates a human.
-- No features to bypass platform risk controls, mass-message, or impersonate people.
-
-## License & author
-
-GNU AGPL-3.0 · JAY MA · majiaao@kylinmake.cn
+See [CROSS_PLATFORM.md](CROSS_PLATFORM.md) for privacy and migration details. Historical behavior and source history remain in Git history.
